@@ -1,0 +1,23 @@
+MEMORY: **自定义沙箱镜像**：`hermes-sandbox-custom:latest` 需本机存在；若报 `Sandbox image not found`，先开 Docker Desktop，再 `docker build --platform linux/arm64 -t hermes-sandbox-custom:latest ~/hermes-sandbox`，然后 `hermes gateway restart`。
+MEMORY: **改 binds 后**：`hermes gateway restart` **不会**换掉已运行的 `hermes-sbx-*` 容器；必须再执行 `hermes sandbox recreate --all --force`，否则仍是旧挂载。沙箱内无主机 `~`，读 `~/Workspace` 下文件用 **`/projects/...`** 或 **`/host-workspace/...`**（例如 cookies：`/projects/douyin-video-analyzer/cookies.txt`）。
+MEMORY: **热容器**：改 sandbox 配置后若 5 分钟内沙箱仍在用，Hermes 可能**只打日志不立刻删容器**；以 **`sandbox recreate --all --force`** 为准。模型说「等下一条消息/新会话才有挂载」**不成立**；同会话应用 **`/projects/...`** 路径直接 `read`/`exec` 即可（本机已验证容器内可读 cookies）。
+MEMORY: **飞书很久不回**：多为**一轮里模型+多工具**耗时长（日志里 `dispatching` 与 `dispatch complete` 间隔可达数分钟），非必然卡死。排查：`hermes health`（会话时间）；`tail -f ~/.hermes/logs/gateway.log` 或 `hermes logs --follow`；`/tmp/hermes/hermes-*.log`；`grep -E 'dispatch|diagnostic|lane|timeout|error' gateway.log`。沙箱重活看 `docker stats`、`hermes sandbox list`。无内置「进度条」；飞书仅「正在输入」类提示（见 `typing` 配置）。
+MEMORY: **核心做事准则（置信度要求，永久生效）**：所有进度汇报、结果输出必须100%基于真实可验证的产物、运行日志、实际结果，绝对禁止虚报进度、编造未完成的产出、夸大进度，所有汇报内容可随时核验，若违反接受任何处罚。
+MEMORY: **仪表盘 vs 飞书**：Control UI 能看到一轮模型输出不代表飞书一定送达；未收到时查 `gateway.log` / `hermes logs`，并核对 **`channels.feishu.groupAllowFrom` 与 `groups`** 是否包含该群（见 `org/FEISHU-GROUPS.md`）。`channels.feishu.allowFrom` 已用 `*` 与 `dmPolicy: open` 对齐（私聊/群触发策略以当前 `hermes.json` 为准）。
+MEMORY: **交付诚信**：禁止 `MEDIA:./` 假图、禁止假链接（`xxxxxx`）；全文见 `org/DELIVERY-FAITH.md`。
+MEMORY: **飞书群配置**：`groupAllowFrom` 里每个 `oc_...` 都必须在 **`channels.feishu.groups`** 里有对应条目；缺了会异常（要发两次才回、重复卡片等）。已补全 `oc_9ced67…`、`oc_763625…`；`blockStreaming` 已关（与 `streaming: false` 搭配减少重复出站）。每个 `agents.list[]` 条目上 `reasoningDefault: off`（`agents.defaults` 无此键）减轻推理标签进正文。
+MEMORY: **film-projects 脚本路径**：火山即梦/CV 示例在 **`/Users/graves/Workspace/film-projects/jimeng-volc-api/gen_sample_no_sdk.py`**（ASCII 路径便于 Edit）；漫剧目录下为转发。**`cv` 网关**：Host=`cv.volcengineapi.com`，签名 Service=`cv`，Action=`CVSync2AsyncSubmitTask`、Version=`2022-08-31`（以文档为准）；**禁止**在同一请求里用 **GenerateVideo + 2023-08-01**（会 `InvalidActionOrVersion`）。Agent 若 export 了 `VOLC_ACTION`/`VOLC_API_VERSION` 需 `unset`。`visual`+`service=visual` 易 **ServiceNotFound**。旧 `jimeng.volcengineapi.com` 勿用。更省事：`pip install volcengine` 用 `JimengService`/`VisualService`。
+MEMORY: **小说→漫剧 MVP**：执行方案与测试清单见 **`/Users/graves/Workspace/film-projects/jimeng-volc-api/RUNBOOK_NOVEL_TO_DRAMA_MVP.md`**；声称样片完成前必须先 **`bash …/jimeng-volc-api/verify_sample.sh <绝对路径.mp4> 50000`** 成功（与 `SOUL` 交付诚信一致）。
+MEMORY: **漫剧火山侧**：即梦视频用 **`VisualService` + `cv_sync2async_*`**（`run_jimeng_video_sdk.py` + `jimeng-volc-api/.venv`）；**`volcengine.jimeng` 已从 SDK 移除**。Skill：**`jimeng-video-volc-sdk`**。密钥仅环境变量，勿写入仓库。
+MEMORY: **主人简口令**：说「继续生成零下一百度样片 / 漫剧样片」等时，枢衡应**自动**加载 **`jimeng-video-volc-sdk`** → **`exec` 跑** `run_jimeng_video_sdk.py` → **`verify_sample.sh`**，勿要求主人粘贴长指令；**禁止**把网页参数清单当主交付（旧 `memory/2026-03-25.md` 里「SSL 只能手搓」已作废）。规则见 **`SOUL.md`「漫剧样片」**。
+MEMORY: **cron 虚报根因（已修）**：`cron/jobs.json` 里「零下一百度漫剧进度同步」曾把「100%落地、已上传」写进 **`payload.message`**，等于每分钟喂假话；已改为**仅磁盘核对**文案，周期改为 **1 小时**（`everyMs: 3600000`），`delivery` 补 **`channel: feishu`**。另：`isolated` + 飞书 announce 缺 `delivery.channel` 会 **`Channel is required`**，群里像「没汇报」——「同步飞书群项目公告」任务已带 `channel: feishu`（若仍报错需 `hermes gateway restart` 后看下一轮 `lastRunStatus`）。
+MEMORY: **备份包体积**：`backup-hermes.sh` 已排除 `workspace/node_modules`、`.npm`、`.cache`、`.local`，避免 tar 过大。
+MEMORY: **2026-03-26 新增规则**：以后每新建agent都要输出与现有组织风格统一的古风深色系头像，生成后保存到`/Users/graves/Workspace/agent-outputs/images/avatars`目录下，文生图制作头像的能力永久保留。
+MEMORY: **2026-03-28 墨影漫机本地化方案部署完成**：零成本无API依赖漫剧本地生产方案，全链路支持自动化调用
+MEMORY: 分镜生成：Mochi Diffusion（已安装，支持LoRA统一角色画风）
+MEMORY: 动态生成：ComfyUI + AnimateDiff Evolved插件（已安装，支持静态分镜转动态片段）
+MEMORY: 配音生成：Edge TTS（已预装，本地离线多音色配音）
+MEMORY: 后期合成：FFmpeg（已预装，批量拼接、字幕、BGM合成）
+MEMORY: 工作流：脚本拆分→批量生成分镜→分镜转动态片段→生成配音→自动合成成片→导出，全程本地运行无外部依赖
+MEMORY: **《隐形守护》影视项目**：项目路径 `/Users/graves/Workspace/film-projects/隐形守护/`
+MEMORY: 已完成交付物：36章完整小说、12集×15分钟中长剧剧本、36集×90秒竖屏短视频剧本、全量AI生成提示词包、人物设定/场景库/决策日志规范文档，当前处于待制作阶段

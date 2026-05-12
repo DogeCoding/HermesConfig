@@ -1,0 +1,29 @@
+custom_providers:
+- name: volc-coding
+  base_url: https://ark.cn-beijing.volces.com/api/coding/v3
+  key_env: VOLCENGINE_CODING_API_KEY
+  api_mode: chat_completions
+platforms:
+  feishu:
+    extra:
+      default_group_policy: open
+      group_rules:
+        oc_93086ae445f1b1f08c955acb931800b7:
+          policy: open
+          require_mention: true
+        oc_694ce12929472000c1a6646df405f9be:
+          policy: open
+          require_mention: true
+        oc_9ced67d1878d4622e2fccbf6c62f4bd2:
+          policy: open
+          require_mention: true
+        oc_76362518a47b43d2b81d2d3d75ae187e:
+          policy: open
+          require_mention: true
+model:
+  default: doubao-seed-2.0-pro
+  provider: custom:volc-coding
+  context_length: 256000
+terminal:
+  cwd: /Users/graves/.hermes/workspace/juyi
+  backend: local

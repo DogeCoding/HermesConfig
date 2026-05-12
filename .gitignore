@@ -1,0 +1,65 @@
+# 密钥与本地环境（禁止上传）
+.env
+.env.*
+!.env.example
+**/local.env
+**/volc-api.env
+!**/local.env.example
+!**/volc-api.env.example
+!**/*.env.example
+
+# 上游工程副本（本仓库只跟 Hermes 配置与组织工作区文档）
+hermes-agent/
+
+# 运行时、缓存、数据库
+.cache/
+logs/
+*.log
+state.db
+kanban.db
+*.sqlite
+*.sqlite3
+models_dev_cache.json
+ollama_cloud_models_cache.json
+ollama_cloud_models_cache.*.json
+.update_check
+auth.lock
+plugins/
+backups/
+cron/
+
+# 会话与网关状态（含对话内容与令牌态）
+sessions/
+profiles/*/logs/
+profiles/*/sessions/
+profiles/**/feishu_seen_message_ids.json
+profiles/**/gateway_state.json
+profiles/**/.skills_prompt_snapshot.json
+profiles/**/gateway.pid
+profiles/**/gateway.lock
+profiles/**/state.db-shm
+profiles/**/state.db-wal
+profiles/**/channel_directory.json
+
+# 旧 OpenClaw 运行态（体积大、含历史会话；工作区文档在 org/ 等目录仍跟踪）
+workspace/openclaw-root-state/
+
+# 体积大 / 可再生的缓存与依赖（工作区与技能目录内）
+**/.cache/
+**/.npm/
+**/node_modules/
+**/.clawhub/
+
+# 技能包体积大且多 profile 重复；默认不纳入本配置仓库（本地仍可用）。若要跟踪自定义技能，可后续改为子模块或缩小范围后 `git add -f` 指定路径。
+profiles/*/skills/
+workspace/*/skills/
+skills/
+
+# 迁移归档（可能含频道/工具配置片段；保留本地，不推送）
+migration/**/archive/
+
+# 杂项
+.DS_Store
+**/.DS_Store
+*.pyc
+__pycache__/

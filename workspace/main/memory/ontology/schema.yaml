@@ -1,0 +1,5 @@
+types:
+  Document:
+    required:
+    - title
+    - summary

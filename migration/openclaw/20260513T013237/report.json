@@ -1,0 +1,1079 @@
+{
+  "timestamp": "20260513T013237",
+  "mode": "execute",
+  "source_root": "/Users/graves/.openclaw",
+  "target_root": "/Users/graves/.hermes",
+  "workspace_target": null,
+  "output_dir": "/Users/graves/.hermes/migration/openclaw/20260513T013237",
+  "migrate_secrets": "[redacted]",
+  "preset": "full",
+  "skill_conflict_mode": "rename",
+  "selection": {
+    "selected": [
+      "agent-config",
+      "approvals-config",
+      "archive",
+      "browser-config",
+      "command-allowlist",
+      "cron-jobs",
+      "daily-memory",
+      "deep-channels",
+      "discord-settings",
+      "full-providers",
+      "gateway-config",
+      "hooks-config",
+      "logging-config",
+      "mcp-servers",
+      "memory",
+      "memory-backend",
+      "messaging-settings",
+      "model-config",
+      "plugins-config",
+      "provider-keys",
+      "secret-settings",
+      "session-config",
+      "shared-skills",
+      "signal-settings",
+      "skills",
+      "skills-config",
+      "slack-settings",
+      "soul",
+      "tools-config",
+      "tts-assets",
+      "tts-config",
+      "ui-identity",
+      "user-profile",
+      "whatsapp-settings",
+      "workspace-agents"
+    ],
+    "preset": "full",
+    "skill_conflict_mode": "rename",
+    "available": [
+      {
+        "id": "soul",
+        "label": "SOUL.md",
+        "description": "Import the OpenClaw persona file into Hermes."
+      },
+      {
+        "id": "workspace-agents",
+        "label": "Workspace instructions",
+        "description": "Copy the OpenClaw workspace instructions file into a chosen workspace."
+      },
+      {
+        "id": "memory",
+        "label": "MEMORY.md",
+        "description": "Import long-term memory entries into Hermes memories."
+      },
+      {
+        "id": "user-profile",
+        "label": "USER.md",
+        "description": "Import user profile entries into Hermes memories."
+      },
+      {
+        "id": "messaging-settings",
+        "label": "Messaging settings",
+        "description": "Import Hermes-compatible messaging settings such as allowlists and working directory."
+      },
+      {
+        "id": "secret-settings",
+        "label": "Allowlisted secrets",
+        "description": "Import the small allowlist of Hermes-compatible secrets when explicitly enabled."
+      },
+      {
+        "id": "command-allowlist",
+        "label": "Command allowlist",
+        "description": "Merge OpenClaw exec approval patterns into Hermes command_allowlist."
+      },
+      {
+        "id": "skills",
+        "label": "User skills",
+        "description": "Copy OpenClaw skills into ~/.hermes/skills/openclaw-imports/."
+      },
+      {
+        "id": "tts-assets",
+        "label": "TTS assets",
+        "description": "Copy compatible workspace TTS assets into ~/.hermes/tts/."
+      },
+      {
+        "id": "discord-settings",
+        "label": "Discord settings",
+        "description": "Import Discord bot token and allowlist into Hermes .env."
+      },
+      {
+        "id": "slack-settings",
+        "label": "Slack settings",
+        "description": "Import Slack bot/app tokens and allowlist into Hermes .env."
+      },
+      {
+        "id": "whatsapp-settings",
+        "label": "WhatsApp settings",
+        "description": "Import WhatsApp allowlist into Hermes .env."
+      },
+      {
+        "id": "signal-settings",
+        "label": "Signal settings",
+        "description": "Import Signal account, HTTP URL, and allowlist into Hermes .env."
+      },
+      {
+        "id": "provider-keys",
+        "label": "Provider API keys",
+        "description": "Import model provider API keys into Hermes .env (requires --migrate-secrets)."
+      },
+      {
+        "id": "model-config",
+        "label": "Default model",
+        "description": "Import the default model setting into Hermes config.yaml."
+      },
+      {
+        "id": "tts-config",
+        "label": "TTS configuration",
+        "description": "Import TTS provider and voice settings into Hermes config.yaml."
+      },
+      {
+        "id": "shared-skills",
+        "label": "Shared skills",
+        "description": "Copy shared OpenClaw skills from ~/.openclaw/skills/ into Hermes."
+      },
+      {
+        "id": "daily-memory",
+        "label": "Daily memory files",
+        "description": "Merge daily memory entries from workspace/memory/ into Hermes MEMORY.md."
+      },
+      {
+        "id": "archive",
+        "label": "Archive unmapped docs",
+        "description": "Archive compatible-but-unmapped docs for later manual review."
+      },
+      {
+        "id": "mcp-servers",
+        "label": "MCP servers",
+        "description": "Import MCP server definitions from OpenClaw into Hermes config.yaml."
+      },
+      {
+        "id": "plugins-config",
+        "label": "Plugins configuration",
+        "description": "Archive OpenClaw plugin configuration and installed extensions for manual review."
+      },
+      {
+        "id": "cron-jobs",
+        "label": "Cron / scheduled tasks",
+        "description": "Import cron job definitions. Archive for manual recreation via 'hermes cron'."
+      },
+      {
+        "id": "hooks-config",
+        "label": "Hooks and webhooks",
+        "description": "Archive OpenClaw hook configuration (internal hooks, webhooks, Gmail integration)."
+      },
+      {
+        "id": "agent-config",
+        "label": "Agent defaults and multi-agent setup",
+        "description": "Import agent defaults (compaction, context, thinking) into Hermes config. Archive multi-agent list."
+      },
+      {
+        "id": "gateway-config",
+        "label": "Gateway configuration",
+        "description": "Import gateway port and auth settings. Archive full gateway config for manual setup."
+      },
+      {
+        "id": "session-config",
+        "label": "Session configuration",
+        "description": "Import session reset policies (daily/idle) into Hermes session_reset config."
+      },
+      {
+        "id": "full-providers",
+        "label": "Full model provider definitions",
+        "description": "Import custom model providers (baseUrl, apiType, headers) into Hermes custom_providers."
+      },
+      {
+        "id": "deep-channels",
+        "label": "Deep channel configuration",
+        "description": "Import extended channel settings (Matrix, Mattermost, IRC, group configs). Archive complex settings."
+      },
+      {
+        "id": "browser-config",
+        "label": "Browser configuration",
+        "description": "Import browser automation settings into Hermes config.yaml."
+      },
+      {
+        "id": "tools-config",
+        "label": "Tools configuration",
+        "description": "Import tool settings (exec timeout, sandbox, web search) into Hermes config.yaml."
+      },
+      {
+        "id": "approvals-config",
+        "label": "Approval rules",
+        "description": "Import approval mode and rules into Hermes config.yaml approvals section."
+      },
+      {
+        "id": "memory-backend",
+        "label": "Memory backend configuration",
+        "description": "Archive OpenClaw memory backend settings (QMD, vector search, citations) for manual review."
+      },
+      {
+        "id": "skills-config",
+        "label": "Skills registry configuration",
+        "description": "Archive per-skill enabled/config/env settings from OpenClaw skills.entries."
+      },
+      {
+        "id": "ui-identity",
+        "label": "UI and identity settings",
+        "description": "Archive OpenClaw UI theme, assistant identity, and display preferences."
+      },
+      {
+        "id": "logging-config",
+        "label": "Logging and diagnostics",
+        "description": "Archive OpenClaw logging and diagnostics configuration."
+      }
+    ],
+    "presets": [
+      {
+        "id": "user-data",
+        "selected": [
+          "agent-config",
+          "approvals-config",
+          "archive",
+          "browser-config",
+          "command-allowlist",
+          "cron-jobs",
+          "daily-memory",
+          "deep-channels",
+          "discord-settings",
+          "full-providers",
+          "gateway-config",
+          "hooks-config",
+          "logging-config",
+          "mcp-servers",
+          "memory",
+          "memory-backend",
+          "messaging-settings",
+          "model-config",
+          "plugins-config",
+          "session-config",
+          "shared-skills",
+          "signal-settings",
+          "skills",
+          "skills-config",
+          "slack-settings",
+          "soul",
+          "tools-config",
+          "tts-assets",
+          "tts-config",
+          "ui-identity",
+          "user-profile",
+          "whatsapp-settings",
+          "workspace-agents"
+        ]
+      },
+      {
+        "id": "full",
+        "selected": [
+          "agent-config",
+          "approvals-config",
+          "archive",
+          "browser-config",
+          "command-allowlist",
+          "cron-jobs",
+          "daily-memory",
+          "deep-channels",
+          "discord-settings",
+          "full-providers",
+          "gateway-config",
+          "hooks-config",
+          "logging-config",
+          "mcp-servers",
+          "memory",
+          "memory-backend",
+          "messaging-settings",
+          "model-config",
+          "plugins-config",
+          "provider-keys",
+          "secret-settings",
+          "session-config",
+          "shared-skills",
+          "signal-settings",
+          "skills",
+          "skills-config",
+          "slack-settings",
+          "soul",
+          "tools-config",
+          "tts-assets",
+          "tts-config",
+          "ui-identity",
+          "user-profile",
+          "whatsapp-settings",
+          "workspace-agents"
+        ]
+      }
+    ]
+  },
+  "summary": {
+    "migrated": 34,
+    "archived": 15,
+    "skipped": 22,
+    "conflict": 0,
+    "error": 0
+  },
+  "items": [
+    {
+      "kind": "soul",
+      "source": "/Users/graves/.openclaw/workspace/SOUL.md",
+      "destination": "/Users/graves/.hermes/SOUL.md",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "/Users/graves/.hermes/migration/openclaw/20260513T013237/backups/Users/graves/.hermes/SOUL.md"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "workspace-agents",
+      "source": "/Users/graves/.openclaw/workspace/AGENTS.md",
+      "destination": null,
+      "status": "skipped",
+      "reason": "No workspace target was provided",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "memory",
+      "source": "/Users/graves/.openclaw/workspace/MEMORY.md",
+      "destination": "/Users/graves/.hermes/memories/MEMORY.md",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "",
+        "overflow_preview": [
+          "MEMORY: **自定义沙箱镜像**：`hermes-sandbox-custom:latest` 需本机存在；若报 `Sandbox image not found`，先开 Docker Desktop，再 `docker build --platform linux/arm64 -t hermes-sandbox-custom:latest ~/hermes-sandbox`，然后 `hermes gateway restart`。",
+          "MEMORY: **改 binds 后**：`hermes gateway restart` **不会**换掉已运行的 `hermes-sbx-*` 容器；必须再执行 `hermes sandbox recreate --all --force`，否则仍是旧挂载。沙箱内无主机 `~`，读 `~/Workspace` 下文件用 **`/projects/...`** 或 **`/host-workspace/...`**（例如 cookies：`/projects/douyin-video-analyzer/cookies.txt`）。",
+          "MEMORY: **热容器**：改 sandbox 配置后若 5 分钟内沙箱仍在用，Hermes 可能**只打日志不立刻删容器**；以 **`sandbox recreate --all --force`** 为准。模型说「等下一条消息/新会话才有挂载」**不成立**；同会话应用 **`/projects/...`** 路径直接 `read`/`exec` 即可（本机已验证容器内可读 cookies）。",
+          "MEMORY: **飞书很久不回**：多为**一轮里模型+多工具**耗时长（日志里 `dispatching` 与 `dispatch complete` 间隔可达数分钟），非必然卡死。排查：`hermes health`（会话时间）；`tail -f ~/.hermes/logs/gateway.log` 或 `hermes logs --follow`；`/tmp/hermes/hermes-*.log`；`grep -E 'dispatch|diagnostic|lane|timeout|error' gateway.log`。沙箱重活看 `docker stats`、`hermes sandbox list`。无内置「进度条」；飞书仅「正在输入」类提示（见 `typing` 配置）。",
+          "MEMORY: **核心做事准则（置信度要求，永久生效）**：所有进度汇报、结果输出必须100%基于真实可验证的产物、运行日志、实际结果，绝对禁止虚报进度、编造未完成的产出、夸大进度，所有汇报内容可随时核验，若违反接受任何处罚。"
+        ],
+        "existing_entries": 0,
+        "added_entries": 10,
+        "duplicate_entries": 0,
+        "overflowed_entries": 23,
+        "char_limit": 2200,
+        "final_char_count": 2195,
+        "overflow_file": "/Users/graves/.hermes/migration/openclaw/20260513T013237/overflow/memory_overflow.txt"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "user-profile",
+      "source": "/Users/graves/.openclaw/workspace/USER.md",
+      "destination": "/Users/graves/.hermes/memories/USER.md",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "",
+        "overflow_preview": [],
+        "existing_entries": 0,
+        "added_entries": 6,
+        "duplicate_entries": 0,
+        "overflowed_entries": 0,
+        "char_limit": 1375,
+        "final_char_count": 219
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "messaging-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No Hermes-compatible messaging settings found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "secret-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No allowlisted Hermes-compatible secrets found",
+      "details": {
+        "supported_targets": [
+          "ANTHROPIC_API_KEY",
+          "ELEVENLABS_API_KEY",
+          "OPENAI_API_KEY",
+          "OPENROUTER_API_KEY",
+          "TELEGRAM_BOT_TOKEN",
+          "VOICE_TOOLS_OPENAI_KEY"
+        ]
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "discord-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No Discord settings found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "slack-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No Slack settings found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "whatsapp-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No WhatsApp settings found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "signal-settings",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No Signal settings found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "provider-keys",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/.env",
+      "status": "skipped",
+      "reason": "No provider API keys found",
+      "details": {
+        "supported_targets": [
+          "ANTHROPIC_API_KEY",
+          "ELEVENLABS_API_KEY",
+          "OPENAI_API_KEY",
+          "OPENROUTER_API_KEY",
+          "TELEGRAM_BOT_TOKEN",
+          "VOICE_TOOLS_OPENAI_KEY"
+        ]
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "model-config",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/config.yaml",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "/Users/graves/.hermes/migration/openclaw/20260513T013237/backups/Users/graves/.hermes/config.yaml",
+        "model": "volcengine-plan/doubao-seed-2.0-code"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "tts-config",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": "/Users/graves/.hermes/config.yaml",
+      "status": "skipped",
+      "reason": "No TTS configuration found in OpenClaw config",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "command-allowlist",
+      "source": "/Users/graves/.openclaw/exec-approvals.json",
+      "destination": "/Users/graves/.hermes/config.yaml",
+      "status": "skipped",
+      "reason": "No allowlist patterns found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/capability-evolver",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/capability-evolver",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/capcut-skill",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/capcut-skill",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/ddgs-search",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/ddgs-search",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/feishu-messaging",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/feishu-messaging",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/ffmpeg-video-editor",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/ffmpeg-video-editor",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/find-skills",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/find-skills",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/github",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/github",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/gog",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/gog",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/humanizer-zh",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/humanizer-zh",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/jimeng-video-volc-sdk",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/jimeng-video-volc-sdk",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/last30days-official",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/last30days-official",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/multi-search-engine",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/multi-search-engine",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/novel-creation-harness",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/novel-creation-harness",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/ontology",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/ontology",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/proactive-agent",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/proactive-agent",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/self-improving",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/self-improving",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/self-improving-agent",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/self-improving-agent",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/sjht-doubao-image-gen",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/sjht-doubao-image-gen",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/skill-vetter",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/skill-vetter",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/summarize",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/summarize",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/vidu-skills",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/vidu-skills",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "skill",
+      "source": "/Users/graves/.openclaw/workspace/skills/weather",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/weather",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "shared-skills",
+      "source": "/Users/graves/.openclaw/skills/agent-browser",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/agent-browser",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": ""
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "shared-skills",
+      "source": "/Users/graves/.openclaw/skills/self-improving",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/self-improving-imported",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "",
+        "renamed_from": "/Users/graves/.hermes/skills/openclaw-imports/self-improving"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "shared-skills",
+      "source": "/Users/graves/.openclaw/skills/summarize",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports/summarize-imported",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "",
+        "renamed_from": "/Users/graves/.hermes/skills/openclaw-imports/summarize"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "personal-skills",
+      "source": "/Users/graves/.agents/skills",
+      "destination": "/Users/graves/.hermes/skills/openclaw-imports",
+      "status": "skipped",
+      "reason": "No skills with SKILL.md found in personal cross-project skills",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "daily-memory",
+      "source": "/Users/graves/.openclaw/workspace/memory",
+      "destination": "/Users/graves/.hermes/memories/MEMORY.md",
+      "status": "migrated",
+      "reason": "",
+      "details": {
+        "backup": "/Users/graves/.hermes/migration/openclaw/20260513T013237/backups/Users/graves/.hermes/memories/MEMORY.md",
+        "overflow_preview": [
+          "2026-03-25 项目执行记录",
+          "影视项目：《零下一百度生存日记》AI漫剧项目 > 已落地可验证成果: 本地目录已生成13份可核验文件：",
+          "影视项目：《零下一百度生存日记》AI漫剧项目 > 已落地可验证成果: scripts目录3份即梦API调用脚本：`gen_sample.py`、`gen_sample_volc.py`、`gen_sample_no_sdk.py`",
+          "影视项目：《零下一百度生存日记》AI漫剧项目 > 已落地可验证成果: 素材包目录7份内容：前2集完整脚本、第1/2集分镜说明、全80集脚本大纲、废土风分镜提示词包、即梦API样片生成参数",
+          "影视项目：《零下一百度生存日记》AI漫剧项目 > 已落地可验证成果: 经验文档3份：AI漫剧制作SOP、全80集预算表、项目市场分析报告"
+        ],
+        "source_files": 6,
+        "existing_entries": 10,
+        "added_entries": 0,
+        "duplicate_entries": 0,
+        "overflowed_entries": 66,
+        "char_limit": 2200,
+        "final_char_count": 2195,
+        "overflow_file": "/Users/graves/.hermes/migration/openclaw/20260513T013237/overflow/daily_memory_overflow.txt"
+      },
+      "sensitive": false
+    },
+    {
+      "kind": "tts-assets",
+      "source": null,
+      "destination": "/Users/graves/.hermes/tts",
+      "status": "skipped",
+      "reason": "Source directory not found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "archive",
+      "source": "/Users/graves/.openclaw/workspace/IDENTITY.md",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/workspace/IDENTITY.md",
+      "status": "archived",
+      "reason": "No direct Hermes destination; archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "archive",
+      "source": "/Users/graves/.openclaw/workspace/TOOLS.md",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/workspace/TOOLS.md",
+      "status": "archived",
+      "reason": "No direct Hermes destination; archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "archive",
+      "source": "/Users/graves/.openclaw/workspace/HEARTBEAT.md",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/workspace/HEARTBEAT.md",
+      "status": "archived",
+      "reason": "No direct Hermes destination; archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "archive",
+      "source": "/Users/graves/.openclaw/workspace/BOOTSTRAP.md",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/workspace/BOOTSTRAP.md",
+      "status": "archived",
+      "reason": "No direct Hermes destination; archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "archive",
+      "source": "/Users/graves/.openclaw/workspace/memory",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/workspace/memory",
+      "status": "archived",
+      "reason": "No direct Hermes destination; archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "raw-config-skip",
+      "source": "/Users/graves/.openclaw/openclaw.json",
+      "destination": null,
+      "status": "skipped",
+      "reason": "Selected Hermes-compatible values were extracted; raw OpenClaw config was not copied.",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "sensitive-skip",
+      "source": "/Users/graves/.openclaw/memory/main.sqlite",
+      "destination": null,
+      "status": "skipped",
+      "reason": "Contains secrets, binary state, or product-specific runtime data",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "sensitive-skip",
+      "source": "/Users/graves/.openclaw/devices",
+      "destination": null,
+      "status": "skipped",
+      "reason": "Contains secrets, binary state, or product-specific runtime data",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "sensitive-skip",
+      "source": "/Users/graves/.openclaw/identity",
+      "destination": null,
+      "status": "skipped",
+      "reason": "Contains secrets, binary state, or product-specific runtime data",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "mcp-servers",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No MCP servers found in OpenClaw config",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "plugins-config",
+      "source": "openclaw.json plugins.*",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/plugins-config.json",
+      "status": "archived",
+      "reason": "Plugins config archived for manual review",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "cron-jobs",
+      "source": "/Users/graves/.openclaw/cron",
+      "destination": "/Users/graves/.hermes/migration/openclaw/20260513T013237/archive/cron-store",
+      "status": "archived",
+      "reason": "Cron job store archived",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "hooks-config",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No hooks configuration found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "agent-config",
+      "source": "openclaw.json agents.list",
+      "destination": "archive/agents-list.json",
+      "status": "archived",
+      "reason": "Multi-agent setup (8 agents) archived for manual recreation",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "agent-config",
+      "source": "openclaw.json bindings",
+      "destination": "archive/bindings.json",
+      "status": "archived",
+      "reason": "Agent routing bindings (8 rules) archived",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "gateway-config",
+      "source": "openclaw.json gateway.*",
+      "destination": "archive/gateway-config.json",
+      "status": "archived",
+      "reason": "Gateway config archived. Use 'hermes gateway' to configure.",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "env-var",
+      "source": "gateway.auth.token",
+      "destination": ".env HERMES_GATEWAY_TOKEN",
+      "status": "migrated",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "env-var",
+      "source": "models.providers.volcengine-plan.apiKey",
+      "destination": ".env VOLCENGINE_PLAN_API_KEY",
+      "status": "migrated",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "full-providers",
+      "source": "models.providers.volcengine-plan",
+      "destination": "config.yaml custom_providers[volcengine-plan]",
+      "status": "migrated",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "full-providers",
+      "source": "agents.defaults.models",
+      "destination": "archive/model-aliases.json",
+      "status": "archived",
+      "reason": "Model aliases/catalog (9 entries) archived",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "deep-channels",
+      "source": "openclaw.json channels (advanced settings)",
+      "destination": "archive/channels-deep-config.json",
+      "status": "archived",
+      "reason": "Deep channel config for 1 channels archived",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "browser-config",
+      "source": "openclaw.json browser.*",
+      "destination": "config.yaml browser",
+      "status": "migrated",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "browser-config",
+      "source": "openclaw.json browser (advanced)",
+      "destination": "archive/browser-config.json",
+      "status": "archived",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "tools-config",
+      "source": "openclaw.json tools (full)",
+      "destination": "archive/tools-config.json",
+      "status": "archived",
+      "reason": "Full tools config archived for reference",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "approvals-config",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No approvals configuration found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "memory-backend",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No memory backend configuration found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "skills-config",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No skills registry configuration found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "ui-identity",
+      "source": null,
+      "destination": null,
+      "status": "skipped",
+      "reason": "No UI/identity configuration found",
+      "details": {},
+      "sensitive": false
+    },
+    {
+      "kind": "logging-config",
+      "source": "openclaw.json logging/diagnostics",
+      "destination": "archive/logging-diagnostics-config.json",
+      "status": "archived",
+      "reason": "",
+      "details": {},
+      "sensitive": false
+    }
+  ],
+  "warnings": [],
+  "next_steps": [
+    "Review the migration report at /Users/graves/.hermes/migration/openclaw/20260513T013237/summary.md",
+    "Start a new Hermes session (or /reset) to pick up the imported config."
+  ]
+}
