@@ -223,20 +223,32 @@
       if (!meal || !meal.dish) return "";
       const id = "meal";
       const open = !!(state.eveningOpen && state.eveningOpen[id]);
-      const head = `${meal.icon || "🍽"} Week ${esc(meal.week || "")} · ${esc(meal.label || "")}`;
-      const body = `<div class="rx-meal-body">
-        <div class="rx-meal-dish"><strong>${esc(meal.dish)}</strong></div>
+      const teachOpen = !!(state.eveningOpen && state.eveningOpen.mealTeach);
+      const head = `${meal.icon || "🍽"} ${esc(meal.label || "今日餐")}`;
+      const dishBtn = `<button type="button" class="rx-dish-link" data-meal-teach title="查看做法与教学">${esc(meal.dish)} <span>做法 ▸</span></button>`;
+      const teach = `<div class="rx-meal-teach${teachOpen ? " open" : ""}" id="rx-meal-teach">
+        <header><strong>怎么做</strong><button type="button" class="rx-day-nav" data-meal-teach-close title="收起">×</button></header>
+        ${meal.how ? `<p class="rx-meal-how">${esc(meal.how)}</p>` : `<p class="rx-hint">暂无分步做法，可用下方教学搜索。</p>`}
         ${meal.veg ? `<div class="rx-meal-row"><span>蔬菜</span>${esc(meal.veg)}</div>` : ""}
         ${meal.carb ? `<div class="rx-meal-row"><span>碳水</span>${esc(meal.carb)}</div>` : ""}
-        ${meal.how ? `<div class="rx-meal-how">${esc(meal.how)}</div>` : ""}
         ${meal.buy ? `<div class="rx-meal-row"><span>采购</span>${esc(meal.buy)}</div>` : ""}
-        ${meal.video ? `<div class="rx-meal-row"><span>学</span>B站搜「${esc(meal.video)}」</div>` : ""}
         ${meal.tip ? `<div class="rx-meal-tip">减脂：${esc(meal.tip)}</div>` : ""}
+        <div class="rx-meal-teach-actions">
+          ${meal.video
+            ? `<a class="rx-teach-btn" target="_blank" rel="noopener" href="https://search.bilibili.com/all?keyword=${encodeURIComponent(meal.video)}">B站教学「${esc(meal.video)}」</a>`
+            : `<a class="rx-teach-btn" target="_blank" rel="noopener" href="https://search.bilibili.com/all?keyword=${encodeURIComponent(meal.dish + " 做法")}">B站搜做法</a>`}
+          <a class="rx-teach-btn ghost" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(meal.dish + " recipe")}">YouTube</a>
+        </div>
         ${meal.next_hint ? `<div class="rx-meal-next">${esc(meal.next_hint)}</div>` : ""}
       </div>`;
-      if (!openable) return `<section class="rx-meal">${head}<div class="rx-meal-dish">${esc(meal.dish)}</div>${body}</section>`;
+      const body = `<div class="rx-meal-body">
+        <div class="rx-meal-dish">${dishBtn}</div>
+        <p class="rx-hint">点菜名看步骤与教学推荐</p>
+        ${teach}
+      </div>`;
+      if (!openable) return `<section class="rx-meal">${head}${body}</section>`;
       return `<div class="rx-acc rx-meal-acc${open ? " open" : ""}" data-acc="${id}">
-        <button type="button" class="rx-acc-h">${head}<span class="rx-acc-chips"><span class="rx-chip filled">${esc((meal.dish || "").slice(0, 18))}${(meal.dish || "").length > 18 ? "…" : ""}</span></span><i class="rx-chev">▾</i></button>
+        <button type="button" class="rx-acc-h">${head}<span class="rx-acc-chips"><span class="rx-chip filled">${esc((meal.dish || "").slice(0, 14))}${(meal.dish || "").length > 14 ? "…" : ""}</span></span><i class="rx-chev">▾</i></button>
         <div class="rx-drawer"><div class="rx-drawer-in"><div>${body}</div></div></div>
       </div>`;
     }
@@ -311,38 +323,53 @@
         <button type="button" class="rx-acc-h">${title}<span class="rx-acc-chips">${chips}</span><i class="rx-chev">▾</i></button>
         <div class="rx-drawer"><div class="rx-drawer-in"><div>${inner}</div></div></div>
       </div>`;
-      const msChecked = state.day && state.day.note_milestone ? " checked" : "";
+      const msOn = !!(state.day && state.day.note_milestone);
+      const moreOpen = accOpen("more");
       return `<section class="rx-evening${due ? " due" : ""}">
-        <h3>晚间结算 <span>21:50 提醒 · 约 30 秒</span></h3>
-        <div class="rx-ev-row"><label>心情</label><div class="rx-moods">${moods}</div><span class="rx-hint">连续 2 天偏低触发预警</span></div>
-        <div class="rx-ev-row"><label>饮食</label><div class="rx-diets">${dietBtns}</div></div>
-        ${dietNoteOpen ? `<div class="rx-ev-row"><label></label><input class="rx-chip-input rx-grow" id="rx-diet-note" placeholder="${m.diet_status === "over" ? "多吃了什么（可选）" : "吃了什么（可选）"}" value="${esc(m.diet_note || "")}"/></div>` : ""}
-        <div class="rx-ev-row"><label>一句话</label><input class="rx-chip-input rx-grow" id="rx-note" placeholder="今天最值得记住的一句（可进人生描述复盘）" value="${esc(state.day.note || "")}"/><button type="button" class="rx-save" id="rx-save-note">保存</button><span class="rx-hint" id="rx-saved">${esc(state.savedHint)}</span></div>
-        <div class="rx-ev-row"><label></label><label class="rx-ms-lab"><input type="checkbox" id="rx-note-ms"${msChecked}/> 重大节点（周复盘优先对照人生基线）</label></div>
-        ${acc("leisure", "娱乐 · 剧/游戏", leisureChips,
-          `<div class="rx-ev-row"><label>剧名</label><input class="rx-chip-input rx-grow" id="rx-drama-title" placeholder="看了什么剧" value="${esc(lv.drama_title || "")}"/></div>
-           <div class="rx-ev-row"><label>剧评</label><input class="rx-chip-input rx-grow" id="rx-drama-note" placeholder="一句话点评（属「我的信息」）" value="${esc(lv.drama_note || "")}"/></div>
-           <div class="rx-ev-row"><label>游戏</label><input class="rx-chip-input rx-grow" id="rx-game-title" placeholder="玩了什么" value="${esc(lv.game_title || "")}"/></div>
-           <p class="rx-hint" style="margin:0.35rem 0 0">时长用指标「看剧/游戏」；周历可一键沉淀到 life + catalog</p>`)}
-        ${acc("play", "牌局", chip(false, "记账"),
-          `<div class="rx-ev-row"><label>玩法</label><input class="rx-chip-input" id="rx-play-game" placeholder="麻将/扑克" value="麻将"/></div>
-           <div class="rx-ev-row"><label>盈亏</label><input class="rx-chip-input" id="rx-play-net" type="number" step="1" placeholder="盈正亏负，如 -200"/></div>
-           <div class="rx-ev-row"><label>同伴</label><input class="rx-chip-input rx-grow" id="rx-play-people" placeholder="角色即可，勿写全名"/></div>
-           <div class="rx-ev-row"><label>备注</label><input class="rx-chip-input rx-grow" id="rx-play-note" placeholder="可选"/><button type="button" class="rx-save" id="rx-play-save">记一笔</button></div>
-           <p class="rx-hint" style="margin:0.35rem 0 0">冷静账本，周/月汇总在周历</p>`)}
-        ${acc("media", "图片/视频", chip((state.day.media || []).length > 0, `${(state.day.media || []).length || 0} 条`),
-          `<div class="rx-media-grid" id="rx-media-grid">${(state.day.media || []).map((mm) =>
-            mm.thumb && mm.kind === "image"
-              ? `<figure><img src="${esc(opts.base())}/api/rixin/thumb/${esc(mm.thumb)}" alt=""/><figcaption>${esc(mm.caption || "")}</figcaption></figure>`
-              : `<figure class="rx-media-vid">🎬 ${esc(mm.caption || mm.id)}</figure>`
-          ).join("") || "<p class='rx-hint'>还没有附件</p>"}</div>
-           <div class="rx-ev-row"><label>添加</label><input type="file" id="rx-media-file" accept="image/*,video/*"/><button type="button" class="rx-save" id="rx-media-up">上传</button></div>
-           <p class="rx-hint" style="margin:0.35rem 0 0">原片存本机 Chiron-media，不进 git；缩略图加密入库</p>`)}
-        ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
-        ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
-        ${acc("life", "作息与明日", lifeChips,
-          `<div class="rx-ev-row"><label>起床</label><input class="rx-chip-input" id="rx-wake" type="time" value="${esc(m.wake || "")}"/><span class="rx-hint">晚于 09:30 记预警</span></div>
-           <div class="rx-ev-row"><label>明日首事</label><input class="rx-chip-input rx-grow" id="rx-tomorrow" placeholder="明天第一件事做什么" value="${esc(state.day.tomorrow || "")}"/></div>`)}
+        <h3>晚间结算 <span>约 30 秒</span></h3>
+        <div class="rx-ev-core">
+          <div class="rx-ev-row"><label>心情</label><div class="rx-moods">${moods}</div></div>
+          <div class="rx-ev-row"><label>饮食</label><div class="rx-diets">${dietBtns}</div></div>
+          ${dietNoteOpen ? `<div class="rx-ev-row"><label></label><input class="rx-chip-input rx-grow" id="rx-diet-note" placeholder="${m.diet_status === "over" ? "多吃了什么（可选）" : "吃了什么（可选）"}" value="${esc(m.diet_note || "")}"/></div>` : ""}
+        </div>
+        <div class="rx-note-block">
+          <div class="rx-note-head">
+            <span>一句话</span>
+            <button type="button" class="rx-ms-toggle${msOn ? " on" : ""}" id="rx-note-ms" aria-pressed="${msOn ? "true" : "false"}">重大节点</button>
+          </div>
+          <textarea class="rx-note-area" id="rx-note" rows="5" maxlength="800" placeholder="今天最值得记住的事（可写长一点，进人生描述复盘）">${esc(state.day.note || "")}</textarea>
+          <div class="rx-note-foot">
+            <button type="button" class="rx-save" id="rx-save-note">保存</button>
+            <span class="rx-hint" id="rx-saved">${esc(state.savedHint)}</span>
+          </div>
+        </div>
+        <div class="rx-acc${moreOpen ? " open" : ""}" data-acc="more">
+          <button type="button" class="rx-acc-h">更多记录<span class="rx-acc-chips">${leisureChips}${moneyChips}${metricChips}${lifeChips}${chip((state.day.media || []).length > 0, `图${(state.day.media || []).length || ""}`)}</span><i class="rx-chev">▾</i></button>
+          <div class="rx-drawer"><div class="rx-drawer-in"><div class="rx-more-stack">
+            ${acc("leisure", "娱乐 · 剧/游戏", leisureChips,
+              `<div class="rx-ev-row"><label>剧名</label><input class="rx-chip-input rx-grow" id="rx-drama-title" placeholder="看了什么剧" value="${esc(lv.drama_title || "")}"/></div>
+               <div class="rx-ev-row"><label>剧评</label><input class="rx-chip-input rx-grow" id="rx-drama-note" placeholder="一句话点评" value="${esc(lv.drama_note || "")}"/></div>
+               <div class="rx-ev-row"><label>游戏</label><input class="rx-chip-input rx-grow" id="rx-game-title" placeholder="玩了什么" value="${esc(lv.game_title || "")}"/></div>
+               <p class="rx-hint" style="margin:0.35rem 0 0">时长用下方「看剧/游戏」指标；周历可沉淀到图谱</p>`)}
+            ${acc("play", "牌局", chip(false, "记账"),
+              `<div class="rx-ev-row"><label>玩法</label><input class="rx-chip-input" id="rx-play-game" placeholder="麻将/扑克" value="麻将"/></div>
+               <div class="rx-ev-row"><label>盈亏</label><input class="rx-chip-input" id="rx-play-net" type="number" step="1" placeholder="如 -200"/></div>
+               <div class="rx-ev-row"><label>同伴</label><input class="rx-chip-input rx-grow" id="rx-play-people" placeholder="角色名即可"/></div>
+               <div class="rx-ev-row"><label>备注</label><input class="rx-chip-input rx-grow" id="rx-play-note" placeholder="可选"/><button type="button" class="rx-save" id="rx-play-save">记一笔</button></div>`)}
+            ${acc("media", "图片/视频", chip((state.day.media || []).length > 0, `${(state.day.media || []).length || 0} 条`),
+              `<div class="rx-media-grid">${(state.day.media || []).map((mm) =>
+                mm.thumb && mm.kind === "image"
+                  ? `<figure><img src="${esc(opts.base())}/api/rixin/thumb/${esc(mm.thumb)}" alt=""/><figcaption>${esc(mm.caption || "")}</figcaption></figure>`
+                  : `<figure class="rx-media-vid">🎬 ${esc(mm.caption || mm.id)}</figure>`
+              ).join("") || "<p class='rx-hint'>还没有附件</p>"}</div>
+               <div class="rx-ev-row"><label>添加</label><input type="file" id="rx-media-file" accept="image/*,video/*"/><button type="button" class="rx-save" id="rx-media-up">上传</button></div>`)}
+            ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
+            ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
+            ${acc("life", "作息与明日", lifeChips,
+              `<div class="rx-ev-row"><label>起床</label><input class="rx-chip-input" id="rx-wake" type="time" value="${esc(m.wake || "")}"/></div>
+               <div class="rx-ev-row"><label>明日首事</label><input class="rx-chip-input rx-grow" id="rx-tomorrow" placeholder="明天第一件事" value="${esc(state.day.tomorrow || "")}"/></div>`)}
+          </div></div></div>
+        </div>
       </section>`;
     }
 
@@ -541,7 +568,12 @@
         const gt = document.getElementById("rx-game-title");
         body.note = note ? note.value : undefined;
         body.tomorrow = tmr ? tmr.value : undefined;
-        if (ms) body.note_milestone = !!ms.checked;
+        if (ms) {
+          body.note_milestone =
+            ms.tagName === "INPUT"
+              ? !!ms.checked
+              : ms.classList.contains("on") || ms.getAttribute("aria-pressed") === "true";
+        }
         if (dt || dn || gt) {
           body.leisure = {
             drama_title: dt ? dt.value : "",
@@ -791,6 +823,32 @@
           } catch (err) {
             alert(String(err.message || err));
           }
+        });
+      }
+      const msToggle = root.querySelector("#rx-note-ms");
+      if (msToggle && msToggle.tagName === "BUTTON") {
+        msToggle.addEventListener("click", () => {
+          const on = !msToggle.classList.contains("on");
+          msToggle.classList.toggle("on", on);
+          msToggle.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      }
+      root.querySelectorAll("[data-meal-teach]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.eveningOpen = state.eveningOpen || {};
+          state.eveningOpen.meal = true;
+          state.eveningOpen.mealTeach = true;
+          opts.rerender();
+        });
+      });
+      const mealClose = root.querySelector("[data-meal-teach-close]");
+      if (mealClose) {
+        mealClose.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.eveningOpen = state.eveningOpen || {};
+          state.eveningOpen.mealTeach = false;
+          opts.rerender();
         });
       }
       const draft = root.querySelector("#rx-review-draft");

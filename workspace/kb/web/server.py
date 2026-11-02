@@ -416,7 +416,7 @@ INDEX_HTML = """<!doctype html>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
   <link rel="stylesheet" href="__BASE__/static/app.css?v=m4"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m6"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m7"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -526,8 +526,8 @@ INDEX_HTML = """<!doctype html>
   <!-- mermaid(~2.5MB)/highlight 按需加载：手机 Tailscale 中继时首屏不再卡十几秒 -->
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
-  <script src="__BASE__/static/rixin-share.js?v=m6"></script>
-  <script src="__BASE__/static/rixin.js?v=m6"></script>
+  <script src="__BASE__/static/rixin-share.js?v=m7"></script>
+  <script src="__BASE__/static/rixin.js?v=m7"></script>
   <script src="__BASE__/static/app.js?v=m4"></script>
 </body>
 </html>
@@ -938,8 +938,10 @@ class Handler(BaseHTTPRequestHandler):
         if not str(path).startswith(str(STATIC)) or not path.is_file():
             self.send_error(404)
             return
-        ctype = "text/plain; charset=utf-8"
-        if path.suffix == ".css":
+        ctype = "application/octet-stream"
+        if path.suffix in (".html", ".htm"):
+            ctype = "text/html; charset=utf-8"
+        elif path.suffix == ".css":
             ctype = "text/css; charset=utf-8"
         elif path.suffix == ".js":
             ctype = "application/javascript; charset=utf-8"
@@ -947,6 +949,12 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "image/svg+xml"
         elif path.suffix == ".png":
             ctype = "image/png"
+        elif path.suffix in (".jpg", ".jpeg"):
+            ctype = "image/jpeg"
+        elif path.suffix == ".webp":
+            ctype = "image/webp"
+        elif path.suffix == ".txt" or path.suffix == ".md":
+            ctype = "text/plain; charset=utf-8"
         # 静态短缓存：中继省流量；改 UI 后手机硬刷新或等 2 分钟内生效
         self._bytes(path.read_bytes(), ctype, cache="public, max-age=120")
 

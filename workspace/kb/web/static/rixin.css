@@ -730,3 +730,131 @@
   padding: 0.4rem;
   text-align: center;
 }
+
+/* —— 晚间结算重排（OC-24 UI） —— */
+.rx-ev-core { margin-bottom: 0.55rem; }
+.rx-note-block {
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.65rem 0.7rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-elev, #1a1714) 80%, transparent);
+}
+.rx-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--ink-dim);
+}
+.rx-ms-toggle {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-dim);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rx-ms-toggle.on {
+  border-color: var(--accent, #c8432b);
+  color: var(--accent, #c8432b);
+  background: color-mix(in srgb, var(--accent, #c8432b) 12%, transparent);
+}
+.rx-note-area {
+  width: 100%;
+  min-height: 7.5rem;
+  resize: vertical;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  background: var(--bg, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.rx-note-area:focus {
+  outline: none;
+  border-color: var(--accent, #c8432b);
+}
+.rx-note-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+}
+.rx-more-stack { display: flex; flex-direction: column; gap: 0.15rem; }
+.rx-more-stack > .rx-acc { border-top: 1px solid var(--line); }
+
+.rx-dish-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 1rem;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.rx-dish-link span {
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: var(--accent, #c8432b);
+}
+.rx-dish-link:hover { color: var(--accent, #c8432b); }
+.rx-meal-teach {
+  display: none;
+  margin-top: 0.55rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-elev, #1a1714) 70%, transparent);
+}
+.rx-meal-teach.open { display: block; }
+.rx-meal-teach > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+}
+.rx-meal-teach-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.rx-teach-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--accent, #c8432b);
+  color: var(--accent, #c8432b);
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+.rx-teach-btn.ghost {
+  border-color: var(--line);
+  color: var(--ink-dim);
+}
+.rx-teach-btn:hover { filter: brightness(1.1); }
+
+@media (min-width: 1500px) {
+  .rx-page:not(.rx-week-page) .rx-meal-acc {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .rx-page:not(.rx-week-page) .rx-evening {
+    margin-top: 0.75rem;
+  }
+}
