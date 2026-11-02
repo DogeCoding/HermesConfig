@@ -415,7 +415,7 @@ INDEX_HTML = """<!doctype html>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
   <link rel="stylesheet" href="__BASE__/static/app.css?v=m4"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m2"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m5"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -525,7 +525,8 @@ INDEX_HTML = """<!doctype html>
   <!-- mermaid(~2.5MB)/highlight 按需加载：手机 Tailscale 中继时首屏不再卡十几秒 -->
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
-  <script src="__BASE__/static/rixin.js?v=m2"></script>
+  <script src="__BASE__/static/rixin-share.js?v=m5"></script>
+  <script src="__BASE__/static/rixin.js?v=m5"></script>
   <script src="__BASE__/static/app.js?v=m4"></script>
 </body>
 </html>
@@ -715,13 +716,17 @@ class Handler(BaseHTTPRequestHandler):
             metrics = payload.get("metrics") or {}
             if payload.get("tomorrow") is not None:
                 metrics["tomorrow"] = payload.get("tomorrow")
+            if payload.get("note_milestone") is not None:
+                metrics["note_milestone"] = payload.get("note_milestone")
+            if isinstance(payload.get("leisure"), dict):
+                metrics["leisure"] = payload.get("leisure")
             note = payload.get("note")
             try:
                 data = rixin_store.save_metrics(CHIRON, ds, metrics, note)
             except OSError as exc:
                 self._json_status(500, {"error": str(exc)})
                 return
-            self._json({"ok": True, "log": data})
+            self._json({"ok": True, "log": data, "day": rixin_store.enrich_day(CHIRON, ds)})
             return
 
         if path == "/api/rixin/ledger/debt":

@@ -22,10 +22,13 @@ TZ = timezone(timedelta(hours=8))
 METRIC_FIELDS = [
     "apply", "outreach", "interview", "retro",
     "learn_min", "speaking_min", "fitness_min",
+    "game_min", "drama_min",
     "income", "expense",
 ]
 METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet 单独处理
 DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
+# 娱乐文字字段（落在 log 顶层 leisure，非 metrics）
+LEISURE_KEYS = ("drama_title", "drama_note", "game_title")
 MEAL_KEYS = (
     "week", "label", "dish", "veg", "carb", "how", "buy", "video", "tip", "icon", "next_hint",
 )
@@ -159,9 +162,18 @@ def save_metrics(chiron: Path, ds: str, metrics: dict, note: str | None) -> dict
     if "diet_note" in metrics:
         cur["diet_note"] = str(metrics["diet_note"] or "")[:200]
     if note is not None:
-        log["note"] = str(note)[:500]
+        log["note"] = str(note)[:800]
+    if "note_milestone" in metrics:
+        log["note_milestone"] = bool(metrics["note_milestone"])
     if "tomorrow" in metrics:
         log["tomorrow"] = str(metrics["tomorrow"])[:120]
+    if any(k in metrics for k in LEISURE_KEYS) or "leisure" in metrics:
+        leisure = log.setdefault("leisure", {})
+        src = metrics.get("leisure") if isinstance(metrics.get("leisure"), dict) else metrics
+        for k in LEISURE_KEYS:
+            if k in src:
+                lim = 80 if k.endswith("_title") else 400
+                leisure[k] = str(src.get(k) or "")[:lim]
     return save_log(chiron, ds, log)
 
 
@@ -216,7 +228,9 @@ def enrich_day(chiron: Path, ds: str) -> dict:
         "metrics_auto": log.get("metrics_auto") or {},
         "meal": _meal_from_day(day),
         "note": log.get("note") or "",
+        "note_milestone": bool(log.get("note_milestone")),
         "tomorrow": log.get("tomorrow") or "",
+        "leisure": log.get("leisure") or {},
     }
 
 
@@ -560,11 +574,69 @@ def write_review_draft(chiron: Path, anchor: date | None = None) -> dict:
         "## 日记摘录",
         "",
     ]
+    week_notes: list[tuple[str, str, bool]] = []
+    leisure_rows: list[str] = []
     for n in range(7):
         ds = (monday + timedelta(days=n)).isoformat()
-        note = (load_log(chiron, ds).get("note") or "").strip()
+        lg = load_log(chiron, ds)
+        note = (lg.get("note") or "").strip()
         if note:
-            lines.append(f"- {ds}：{note}")
+            ms = bool(lg.get("note_milestone"))
+            week_notes.append((ds, note, ms))
+            mark = " · **重大节点**" if ms else ""
+            lines.append(f"- {ds}{mark}：{note}")
+        lv = lg.get("leisure") or {}
+        dm = lg.get("metrics") or {}
+        bits = []
+        if lv.get("drama_title"):
+            bits.append(f"剧《{lv['drama_title']}》" + (f"：{lv['drama_note']}" if lv.get("drama_note") else ""))
+        if lv.get("game_title"):
+            gm = dm.get("game_min")
+            bits.append(f"游戏《{lv['game_title']}》" + (f" {gm}min" if gm else ""))
+        if dm.get("drama_min") and not lv.get("drama_title"):
+            bits.append(f"看剧 {dm['drama_min']}min")
+        if dm.get("game_min") and not lv.get("game_title"):
+            bits.append(f"游戏 {dm['game_min']}min")
+        if bits:
+            leisure_rows.append(f"- {ds}：{' · '.join(bits)}")
+    if not week_notes:
+        lines.append("- （本周无一句话）")
+    lines += [
+        "",
+        "## 娱乐（可挂 film-catalog / game-catalog）",
+        "",
+    ]
+    if leisure_rows:
+        lines.extend(leisure_rows)
+        lines += [
+            "",
+            "> 复盘动作：评价 unit **主挂 life**；剧名匹配则卫星挂 `film-catalog`；游戏匹配则卫星挂 `game-catalog`（未命中走 Deposit 提案）。",
+        ]
+    else:
+        lines.append("- （本周未记剧/游戏）")
+
+    # —— 人生描述对照（规则启发式；人审后才改基线）——
+    lines += [
+        "",
+        "## 人生描述对照（提醒，不自动改库）",
+        "",
+    ]
+    baseline_path = chiron / "private" / "chr_df44003788" / "unit.md"
+    baseline_txt = ""
+    if baseline_path.is_file():
+        try:
+            baseline_txt = baseline_path.read_text(encoding="utf-8")
+        except OSError:
+            baseline_txt = ""
+    alerts = _life_narrative_alerts(week_notes, baseline_txt)
+    if alerts:
+        lines.extend(f"- ⚠️ {a}" for a in alerts)
+    else:
+        lines.append("- 未发现与基线明显冲突的规则信号（重大节点仍建议人审是否升格 event）。")
+    for ds, note, ms in week_notes:
+        if ms:
+            lines.append(f"- 📌 {ds} 标为重大节点 → 考虑升格 `kind:event` 挂 `life.timeline`")
+
     lines += [
         "",
         "## 三段自评（手写）",
@@ -575,5 +647,32 @@ def write_review_draft(chiron: Path, anchor: date | None = None) -> dict:
         "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
-    return {"path": str(path.relative_to(chiron)), "period": period,
-            "rate": st["todos"]["rate"], "generated_at": st["generated_at"]}
+    return {
+        "path": str(path.relative_to(chiron)),
+        "period": period,
+        "rate": st["todos"]["rate"],
+        "generated_at": st["generated_at"],
+        "life_alerts": alerts,
+        "notes_count": len(week_notes),
+        "leisure_days": len(leisure_rows),
+    }
+
+
+def _life_narrative_alerts(week_notes: list[tuple[str, str, bool]], baseline: str) -> list[str]:
+    """廉价规则：日记措辞 vs 基线现状，产出冲突/更新提醒。"""
+    if not week_notes:
+        return []
+    blob = " ".join(n for _, n, _ in week_notes)
+    bl = baseline or ""
+    out: list[str] = []
+    hired = any(k in blob for k in ("入职", "已上班", "开始上班", "offer 已签", "已签 offer", "发了工资", "发薪"))
+    baseline_zero = ("0 收入" in bl) or ("零收入" in bl) or ("第 7 月" in bl and "收入" in bl)
+    if hired and baseline_zero:
+        out.append("日记出现入职/发薪措辞，但基线仍写 0 收入——是否更新职业象限与时间轴？")
+    if any(k in blob for k in ("分手", "结婚", "订婚", "复合")) and "关系" in bl:
+        out.append("日记触及感情重大变化——检查关系象限是否需要新 event。")
+    if any(k in blob for k in ("体检", "确诊", "手术", "住院")):
+        out.append("日记含身体医疗节点——考虑更新身象限基线（private）。")
+    if any(k in blob for k in ("还清", "解限高", "限高解除", "结案")) and "限高" in bl:
+        out.append("日记提到限高/结案进展——与基线司法段落交叉核对。")
+    return out

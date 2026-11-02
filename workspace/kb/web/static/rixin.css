@@ -640,3 +640,51 @@
 
   .rx-seal-zone { margin-top: 2rem; }
 }
+
+/* —— 分享卡（方案 A 预览壳） —— */
+.rx-share-btn {
+  margin-left: 0.35rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--accent, #c8432b);
+  border-radius: 6px;
+  padding: 0 0.55rem;
+  height: 1.5rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.rx-share-btn:hover { border-color: var(--accent, #c8432b); }
+.rx-share-preview {
+  margin: 0.75rem 0 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0e0d0c;
+}
+.rx-share-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.rx-share-preview-bar .rx-save { margin-left: auto; }
+.rx-share-preview img {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
+  height: auto;
+}
+.rx-ms-lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.rx-ms-lab input { accent-color: var(--accent, #c8432b); }

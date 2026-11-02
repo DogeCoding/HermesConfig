@@ -22,6 +22,8 @@
     { key: "learn_min", label: "学习", step: 15, unit: "min" },
     { key: "speaking_min", label: "口语", step: 10, unit: "min" },
     { key: "fitness_min", label: "运动", step: 10, unit: "min" },
+    { key: "drama_min", label: "看剧", step: 15, unit: "min" },
+    { key: "game_min", label: "游戏", step: 15, unit: "min" },
   ];
   const MONEY_STEPS = [0, 50, 100, 200, 500];
   const WD_ZH = ["一", "二", "三", "四", "五", "六", "日"];
@@ -293,6 +295,11 @@
       const lifeChips =
         (m.wake ? chip(true, `${esc(m.wake)} 起`) : chip(false, "起床未填")) +
         (state.day && state.day.tomorrow ? chip(true, "首事已填") : chip(false, "首事未填"));
+      const lv = (state.day && state.day.leisure) || {};
+      const leisureChips =
+        (lv.drama_title || lv.game_title || m.drama_min || m.game_min
+          ? chip(true, [lv.drama_title && "剧", lv.game_title && "游", m.drama_min && `${m.drama_min}′剧`, m.game_min && `${m.game_min}′游`].filter(Boolean).slice(0, 2).join("·"))
+          : chip(false, "未记"));
       /* 21:00 后且今天且心情未填 → 自动展开三段 + 标题高亮（用户手动开过/关过则尊重记录） */
       const isToday = state.day && state.day.date === todayIso();
       const due = !!(isToday && new Date().getHours() >= 21 && m.mood == null);
@@ -302,12 +309,19 @@
         <button type="button" class="rx-acc-h">${title}<span class="rx-acc-chips">${chips}</span><i class="rx-chev">▾</i></button>
         <div class="rx-drawer"><div class="rx-drawer-in"><div>${inner}</div></div></div>
       </div>`;
+      const msChecked = state.day && state.day.note_milestone ? " checked" : "";
       return `<section class="rx-evening${due ? " due" : ""}">
         <h3>晚间结算 <span>21:50 提醒 · 约 30 秒</span></h3>
         <div class="rx-ev-row"><label>心情</label><div class="rx-moods">${moods}</div><span class="rx-hint">连续 2 天偏低触发预警</span></div>
         <div class="rx-ev-row"><label>饮食</label><div class="rx-diets">${dietBtns}</div></div>
         ${dietNoteOpen ? `<div class="rx-ev-row"><label></label><input class="rx-chip-input rx-grow" id="rx-diet-note" placeholder="${m.diet_status === "over" ? "多吃了什么（可选）" : "吃了什么（可选）"}" value="${esc(m.diet_note || "")}"/></div>` : ""}
-        <div class="rx-ev-row"><label>一句话</label><input class="rx-chip-input rx-grow" id="rx-note" placeholder="今天最值得记住的一句" value="${esc(state.day.note || "")}"/><button type="button" class="rx-save" id="rx-save-note">保存</button><span class="rx-hint" id="rx-saved">${esc(state.savedHint)}</span></div>
+        <div class="rx-ev-row"><label>一句话</label><input class="rx-chip-input rx-grow" id="rx-note" placeholder="今天最值得记住的一句（可进人生描述复盘）" value="${esc(state.day.note || "")}"/><button type="button" class="rx-save" id="rx-save-note">保存</button><span class="rx-hint" id="rx-saved">${esc(state.savedHint)}</span></div>
+        <div class="rx-ev-row"><label></label><label class="rx-ms-lab"><input type="checkbox" id="rx-note-ms"${msChecked}/> 重大节点（周复盘优先对照人生基线）</label></div>
+        ${acc("leisure", "娱乐 · 剧/游戏", leisureChips,
+          `<div class="rx-ev-row"><label>剧名</label><input class="rx-chip-input rx-grow" id="rx-drama-title" placeholder="看了什么剧" value="${esc(lv.drama_title || "")}"/></div>
+           <div class="rx-ev-row"><label>剧评</label><input class="rx-chip-input rx-grow" id="rx-drama-note" placeholder="一句话点评（属「我的信息」）" value="${esc(lv.drama_note || "")}"/></div>
+           <div class="rx-ev-row"><label>游戏</label><input class="rx-chip-input rx-grow" id="rx-game-title" placeholder="玩了什么" value="${esc(lv.game_title || "")}"/></div>
+           <p class="rx-hint" style="margin:0.35rem 0 0">时长用上方指标「看剧/游戏」加减；复盘时可挂 film-catalog / game-catalog</p>`)}
         ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
         ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
         ${acc("life", "作息与明日", lifeChips,
@@ -339,10 +353,19 @@
         <header class="rx-hero">
           <div class="rx-hero-top">
             <h2>日新</h2>
-            <div class="rx-date">${backToday}<button type="button" class="rx-day-nav" data-day-nav="-1">‹</button>${esc(d.label_date)} · ${esc(d.label || "计划外")}<button type="button" class="rx-day-nav" data-day-nav="1">›</button></div>
+            <div class="rx-date">${backToday}<button type="button" class="rx-day-nav" data-day-nav="-1">‹</button>${esc(d.label_date)} · ${esc(d.label || "计划外")}<button type="button" class="rx-day-nav" data-day-nav="1">›</button>
+              <button type="button" class="rx-share-btn" id="rx-share" title="生成朋友圈分享卡">分享</button></div>
           </div>
           ${statsStripHtml()}
         </header>
+        <div class="rx-share-preview" id="rx-share-preview" hidden>
+          <div class="rx-share-preview-bar">
+            <span>朱砂日新 · 1320×2868</span>
+            <button type="button" class="rx-save" id="rx-share-go">发到系统分享</button>
+            <button type="button" class="rx-day-nav" id="rx-share-close" title="关闭">×</button>
+          </div>
+          <img alt="日新分享卡预览" id="rx-share-img"/>
+        </div>
         ${tabsHtml()}
         <div class="rx-progress"><div class="rx-bar"><i style="width:${pct}%"></i></div><span>今日 ${d.done} / ${d.total}</span></div>
         ${emptyPlan}
@@ -494,15 +517,29 @@
         const note = document.getElementById("rx-note");
         const tmr = document.getElementById("rx-tomorrow");
         const dnote = document.getElementById("rx-diet-note");
+        const ms = document.getElementById("rx-note-ms");
+        const dt = document.getElementById("rx-drama-title");
+        const dn = document.getElementById("rx-drama-note");
+        const gt = document.getElementById("rx-game-title");
         body.note = note ? note.value : undefined;
         body.tomorrow = tmr ? tmr.value : undefined;
+        if (ms) body.note_milestone = !!ms.checked;
+        if (dt || dn || gt) {
+          body.leisure = {
+            drama_title: dt ? dt.value : "",
+            drama_note: dn ? dn.value : "",
+            game_title: gt ? gt.value : "",
+          };
+        }
         if (dnote) body.metrics.diet_note = dnote.value;
       }
       const res = await api(opts.base(), `/api/rixin/log`, {
         method: "POST",
         body: JSON.stringify(body),
       });
-      if (state.day) {
+      if (res.day) {
+        state.day = res.day;
+      } else if (state.day) {
         state.day.metrics = (res.log && res.log.metrics) || state.day.metrics;
         if (res.log && res.log.note != null) state.day.note = res.log.note;
         if (res.log && res.log.tomorrow != null) state.day.tomorrow = res.log.tomorrow;
@@ -746,9 +783,58 @@
               method: "POST",
               body: JSON.stringify({ anchor: state.anchor }),
             });
-            state.draftPath = `已写草稿：${res.path}`;
+            const alertN = (res.life_alerts && res.life_alerts.length) || 0;
+            state.draftPath = alertN
+              ? `已写草稿：${res.path} · ${alertN} 条人生对照提醒`
+              : `已写草稿：${res.path}`;
             opts.rerender();
           } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+
+      function showSharePreview() {
+        const Share = window.ChironRixinShare;
+        if (!Share || !state.day) {
+          alert("分享模块未加载");
+          return;
+        }
+        const box = root.querySelector("#rx-share-preview");
+        const img = root.querySelector("#rx-share-img");
+        if (!box || !img) return;
+        img.src = Share.previewDataUrl(state.day, state.stats);
+        box.hidden = false;
+      }
+      const shareBtn = root.querySelector("#rx-share");
+      if (shareBtn) {
+        shareBtn.addEventListener("click", () => {
+          try {
+            showSharePreview();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const shareClose = root.querySelector("#rx-share-close");
+      if (shareClose) {
+        shareClose.addEventListener("click", () => {
+          const box = root.querySelector("#rx-share-preview");
+          if (box) box.hidden = true;
+        });
+      }
+      const shareGo = root.querySelector("#rx-share-go");
+      if (shareGo) {
+        shareGo.addEventListener("click", async () => {
+          const Share = window.ChironRixinShare;
+          if (!Share || !state.day) return;
+          try {
+            const r = await Share.shareDay(state.day, state.stats);
+            state.savedHint = r.mode === "share" ? "已打开系统分享" : "已下载 PNG";
+            const hint = root.querySelector("#rx-saved");
+            if (hint) hint.textContent = state.savedHint;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
             alert(String(err.message || err));
           }
         });
