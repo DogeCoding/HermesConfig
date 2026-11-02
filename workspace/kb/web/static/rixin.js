@@ -99,6 +99,8 @@
       day: null,           // /api/rixin/today
       stats: null,         // /api/rixin/stats?range=week
       week: null,          // /api/rixin/week
+      leisureHint: "",
+      playStats: null,
       anchor: null,        // 周历锚点
       weekSel: null,       // 周历选中日期
       savedHint: "",
@@ -321,7 +323,21 @@
           `<div class="rx-ev-row"><label>剧名</label><input class="rx-chip-input rx-grow" id="rx-drama-title" placeholder="看了什么剧" value="${esc(lv.drama_title || "")}"/></div>
            <div class="rx-ev-row"><label>剧评</label><input class="rx-chip-input rx-grow" id="rx-drama-note" placeholder="一句话点评（属「我的信息」）" value="${esc(lv.drama_note || "")}"/></div>
            <div class="rx-ev-row"><label>游戏</label><input class="rx-chip-input rx-grow" id="rx-game-title" placeholder="玩了什么" value="${esc(lv.game_title || "")}"/></div>
-           <p class="rx-hint" style="margin:0.35rem 0 0">时长用上方指标「看剧/游戏」加减；复盘时可挂 film-catalog / game-catalog</p>`)}
+           <p class="rx-hint" style="margin:0.35rem 0 0">时长用指标「看剧/游戏」；周历可一键沉淀到 life + catalog</p>`)}
+        ${acc("play", "牌局", chip(false, "记账"),
+          `<div class="rx-ev-row"><label>玩法</label><input class="rx-chip-input" id="rx-play-game" placeholder="麻将/扑克" value="麻将"/></div>
+           <div class="rx-ev-row"><label>盈亏</label><input class="rx-chip-input" id="rx-play-net" type="number" step="1" placeholder="盈正亏负，如 -200"/></div>
+           <div class="rx-ev-row"><label>同伴</label><input class="rx-chip-input rx-grow" id="rx-play-people" placeholder="角色即可，勿写全名"/></div>
+           <div class="rx-ev-row"><label>备注</label><input class="rx-chip-input rx-grow" id="rx-play-note" placeholder="可选"/><button type="button" class="rx-save" id="rx-play-save">记一笔</button></div>
+           <p class="rx-hint" style="margin:0.35rem 0 0">冷静账本，周/月汇总在周历</p>`)}
+        ${acc("media", "图片/视频", chip((state.day.media || []).length > 0, `${(state.day.media || []).length || 0} 条`),
+          `<div class="rx-media-grid" id="rx-media-grid">${(state.day.media || []).map((mm) =>
+            mm.thumb && mm.kind === "image"
+              ? `<figure><img src="${esc(opts.base())}/api/rixin/thumb/${esc(mm.thumb)}" alt=""/><figcaption>${esc(mm.caption || "")}</figcaption></figure>`
+              : `<figure class="rx-media-vid">🎬 ${esc(mm.caption || mm.id)}</figure>`
+          ).join("") || "<p class='rx-hint'>还没有附件</p>"}</div>
+           <div class="rx-ev-row"><label>添加</label><input type="file" id="rx-media-file" accept="image/*,video/*"/><button type="button" class="rx-save" id="rx-media-up">上传</button></div>
+           <p class="rx-hint" style="margin:0.35rem 0 0">原片存本机 Chiron-media，不进 git；缩略图加密入库</p>`)}
         ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
         ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
         ${acc("life", "作息与明日", lifeChips,
@@ -465,7 +481,9 @@
           <div><strong>${(st.cash && st.cash.runway_days) ?? "—"}<em>天</em></strong><span>跑道</span></div>
         </div>
         <div class="rx-diet-sum">饮食 ✅${dietOk} · ⚠️${dietOver} · ❌${dietOut}${dietRate != null ? ` · 执行率 ${dietRate}%` : " · 未记录"}</div>
+        <div class="rx-play-sum" id="rx-play-sum">牌局加载中…</div>
         <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-review-draft">生成周复盘草稿</button><span class="rx-hint">${esc(state.draftPath)}</span></div>
+        <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-leisure-deposit">沉淀本周剧/游戏到人生库</button><span class="rx-hint">${esc(state.leisureHint || "评价主挂 life · 卫星挂 film/game-catalog")}</span></div>
       </section>`;
       return `<div class="rx-page rx-week-page">
         <header class="rx-hero">
@@ -787,6 +805,103 @@
             state.draftPath = alertN
               ? `已写草稿：${res.path} · ${alertN} 条人生对照提醒`
               : `已写草稿：${res.path}`;
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const leisureDep = root.querySelector("#rx-leisure-deposit");
+      if (leisureDep) {
+        leisureDep.addEventListener("click", async () => {
+          if (!confirm("将本周剧/游戏点评写入人生库（private），并挂到 life + film/game-catalog？")) return;
+          try {
+            const res = await api(opts.base(), `/api/rixin/leisure-deposit`, {
+              method: "POST",
+              body: JSON.stringify({ anchor: state.anchor }),
+            });
+            state.leisureHint = res.message || "完成";
+            if (res.created && res.created.length) {
+              state.leisureHint += " · " + res.created.map((c) => c.unit_id).join(", ");
+            }
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const playSum = root.querySelector("#rx-play-sum");
+      if (playSum) {
+        api(opts.base(), `/api/rixin/play`)
+          .then((res) => {
+            const w = (res.stats && res.stats.week) || {};
+            const mo = (res.stats && res.stats.month) || {};
+            playSum.textContent = `牌局 本周 ${w.count || 0} 局净 ${w.net >= 0 ? "+" : ""}${w.net ?? 0} · 本月 ${mo.count || 0} 局净 ${mo.net >= 0 ? "+" : ""}${mo.net ?? 0}`;
+          })
+          .catch(() => {
+            playSum.textContent = "牌局统计暂不可用";
+          });
+      }
+      const playSave = root.querySelector("#rx-play-save");
+      if (playSave) {
+        playSave.addEventListener("click", async () => {
+          const netEl = root.querySelector("#rx-play-net");
+          const net = netEl ? Number(netEl.value) : NaN;
+          if (!Number.isFinite(net)) {
+            alert("请填写盈亏整数");
+            return;
+          }
+          try {
+            await api(opts.base(), `/api/rixin/play`, {
+              method: "POST",
+              body: JSON.stringify({
+                date: state.date,
+                game: (root.querySelector("#rx-play-game") || {}).value || "麻将",
+                net,
+                people: (root.querySelector("#rx-play-people") || {}).value || "",
+                note: (root.querySelector("#rx-play-note") || {}).value || "",
+              }),
+            });
+            state.savedHint = "牌局已记";
+            if (netEl) netEl.value = "";
+            alert("已记一笔牌局");
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const mediaUp = root.querySelector("#rx-media-up");
+      if (mediaUp) {
+        mediaUp.addEventListener("click", async () => {
+          const input = root.querySelector("#rx-media-file");
+          const file = input && input.files && input.files[0];
+          if (!file) {
+            alert("先选一张图或一段视频");
+            return;
+          }
+          if (file.size > 8 * 1024 * 1024) {
+            alert("请先压缩到 8MB 以内（原片旁路仍建议小于 25MB）");
+            return;
+          }
+          try {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(fr.result);
+              fr.onerror = reject;
+              fr.readAsDataURL(file);
+            });
+            const res = await api(opts.base(), `/api/rixin/media`, {
+              method: "POST",
+              body: JSON.stringify({
+                date: state.date,
+                filename: file.name,
+                mime: file.type,
+                data_base64: dataUrl,
+                caption: "",
+              }),
+            });
+            if (res.day) state.day = res.day;
+            state.savedHint = "媒体已上传";
             opts.rerender();
           } catch (err) {
             alert(String(err.message || err));

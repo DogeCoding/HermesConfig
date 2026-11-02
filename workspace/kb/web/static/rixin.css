@@ -688,3 +688,45 @@
   cursor: pointer;
 }
 .rx-ms-lab input { accent-color: var(--accent, #c8432b); }
+
+.rx-play-sum {
+  margin: 0.45rem 0;
+  font-size: 0.78rem;
+  color: var(--ink-dim);
+}
+.rx-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.rx-media-grid figure {
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--bg-elev, #1a1714);
+}
+.rx-media-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.rx-media-grid figcaption {
+  font-size: 0.65rem;
+  padding: 0.2rem 0.3rem;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rx-media-vid {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  color: var(--ink-dim);
+  padding: 0.4rem;
+  text-align: center;
+}

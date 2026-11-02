@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import rixin_store
+import rixin_extra
 
 CHIRON = Path(
     os.environ.get("CHIRON_ROOT", os.environ.get("KB_ROOT", Path.home() / "Data/Chiron"))
@@ -415,7 +416,7 @@ INDEX_HTML = """<!doctype html>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
   <link rel="stylesheet" href="__BASE__/static/app.css?v=m4"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m5"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m6"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -525,8 +526,8 @@ INDEX_HTML = """<!doctype html>
   <!-- mermaid(~2.5MB)/highlight 按需加载：手机 Tailscale 中继时首屏不再卡十几秒 -->
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
-  <script src="__BASE__/static/rixin-share.js?v=m5"></script>
-  <script src="__BASE__/static/rixin.js?v=m5"></script>
+  <script src="__BASE__/static/rixin-share.js?v=m6"></script>
+  <script src="__BASE__/static/rixin.js?v=m6"></script>
   <script src="__BASE__/static/app.js?v=m4"></script>
 </body>
 </html>
@@ -660,6 +661,40 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/rixin/ledger":
             self._json(rixin_store.load_ledger(CHIRON))
             return
+        if path == "/api/rixin/play":
+            qs = parse_qs(parsed.query or "")
+            start = (qs.get("start") or [None])[0]
+            end = (qs.get("end") or [None])[0]
+            self._json({"sessions": rixin_extra.list_play_sessions(CHIRON, start, end),
+                        "stats": rixin_extra.play_stats(CHIRON)})
+            return
+        if path == "/api/rixin/leisure-week":
+            qs = parse_qs(parsed.query or "")
+            raw_d = (qs.get("anchor") or [""])[0]
+            from datetime import date as _date
+            anchor = None
+            if raw_d:
+                try:
+                    anchor = _date.fromisoformat(raw_d)
+                except ValueError:
+                    self._json_status(400, {"error": "anchor 需 YYYY-MM-DD"})
+                    return
+            self._json({"items": rixin_extra.collect_week_leisure(CHIRON, anchor)})
+            return
+        if path.startswith("/api/rixin/thumb/"):
+            name = path.split("/")[-1]
+            if not name or "/" in name or ".." in name:
+                self.send_error(400)
+                return
+            tp = rixin_extra.thumbs_dir(CHIRON) / name
+            if not tp.is_file() or tp.stat().st_size == 0:
+                self.send_error(404)
+                return
+            ctype = "image/jpeg"
+            if name.endswith(".png"):
+                ctype = "image/png"
+            self._bytes(tp.read_bytes(), ctype)
+            return
 
         self.send_error(404)
 
@@ -677,7 +712,9 @@ class Handler(BaseHTTPRequestHandler):
             path = "/" + "/".join(parts[2:]) if len(parts) > 2 else "/"
 
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 1_000_000:
+        # 媒体 base64 可至 ~12MB JSON；其余接口仍 1MB
+        max_len = 14_000_000 if path == "/api/rixin/media" else 1_000_000
+        if length > max_len:
             self.send_error(413)
             return
         raw = self.rfile.read(length) if length else b"{}"
@@ -753,6 +790,68 @@ class Handler(BaseHTTPRequestHandler):
                 self._json_status(500, {"error": str(exc)})
                 return
             self._json({"ok": True, "ledger": data})
+            return
+
+        if path == "/api/rixin/play":
+            try:
+                row = rixin_extra.add_play_session(CHIRON, payload)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "session": row, "stats": rixin_extra.play_stats(CHIRON)})
+            return
+
+        if path == "/api/rixin/leisure-deposit":
+            raw_d = (payload.get("anchor") or "").strip()
+            from datetime import date as _date
+            anchor = None
+            if raw_d:
+                try:
+                    anchor = _date.fromisoformat(raw_d)
+                except ValueError:
+                    self._json_status(400, {"error": "anchor 需为 YYYY-MM-DD"})
+                    return
+            try:
+                meta = rixin_extra.deposit_leisure_week(CHIRON, anchor, dry_run=bool(payload.get("dry_run")))
+            except Exception as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json(meta)
+            return
+
+        if path == "/api/rixin/media":
+            import base64
+            ds = (payload.get("date") or "").strip()
+            b64 = payload.get("data_base64") or ""
+            if not ds or not b64:
+                self._json_status(400, {"error": "需要 date 与 data_base64"})
+                return
+            if "," in b64 and b64.strip().startswith("data:"):
+                b64 = b64.split(",", 1)[1]
+            try:
+                raw_b = base64.b64decode(b64, validate=False)
+            except Exception:
+                self._json_status(400, {"error": "base64 无效"})
+                return
+            try:
+                entry = rixin_extra.save_day_media(
+                    CHIRON,
+                    ds,
+                    raw_b,
+                    payload.get("filename") or "photo.jpg",
+                    caption=payload.get("caption") or "",
+                    mime=payload.get("mime") or "",
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "media": entry, "day": rixin_store.enrich_day(CHIRON, ds)})
             return
 
         if path == "/api/rixin/review-draft":

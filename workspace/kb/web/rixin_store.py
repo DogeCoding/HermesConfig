@@ -231,6 +231,7 @@ def enrich_day(chiron: Path, ds: str) -> dict:
         "note_milestone": bool(log.get("note_milestone")),
         "tomorrow": log.get("tomorrow") or "",
         "leisure": log.get("leisure") or {},
+        "media": log.get("media") or [],
     }
 
 
