@@ -1166,10 +1166,12 @@
 
   function renderDimNav() {
     const el = $("#dim-nav");
+    // 选主题/项目等维度时，即使 hash 仍带 graph=…，也不应让「知识图谱」保持高亮
     const graphActive =
-            !state.rixinMode &&
+      !state.rixinMode &&
       !state.settingsMode &&
       !state.practiceMode &&
+      !state.pickingDim &&
       (state.pickingGraphs || state.graphId)
         ? "active"
         : "";
