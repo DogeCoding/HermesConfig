@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ai.hermes.kb</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/env</string>
+    <string>python3</string>
+    <string>/Users/graves/.hermes/workspace/kb/web/server.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CHIRON_ROOT</key>
+    <string>/Users/graves/Data/Chiron</string>
+    <key>KB_ROOT</key>
+    <string>/Users/graves/Data/Chiron</string>
+    <key>KB_AUTH_ROOT</key>
+    <string>/Users/graves/.hermes/workspace/kb</string>
+    <key>KB_HOST</key>
+    <string>0.0.0.0</string>
+    <key>KB_PORT</key>
+    <string>9120</string>
+    <key>NODE_BIN</key>
+    <string>/Users/graves/.nvm/versions/node/v25.8.1/bin/node</string>
+    <key>PATH</key>
+    <string>/Users/graves/.nvm/versions/node/v25.8.1/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/Users/graves/.hermes/workspace/kb/web/server.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/graves/.hermes/workspace/kb/web/server.err</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/graves/.hermes/workspace/kb/web</string>
+</dict>
+</plist>

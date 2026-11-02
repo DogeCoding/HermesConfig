@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""日新 RIXIN store：plan / 每日日志 / 统计 / 台账（KB Runtime 兄弟模块，对齐 learn_store）。
+
+数据全部落在 Chiron private/rixin/（git-crypt 加密）：
+- plan.yaml          90 天计划（generate_rixin_plan.py 生成，YAML 子集语法复用 learn_store 解析器）
+- log/YYYY-MM-DD.json 每日日志（todos 完成态 + 12 项指标 + 一句话日记）
+- ledger.json        债务台账 + 现金基线（现金流与日志 income/expense 同源，不重复录入）
+- reviews/           周复盘草稿
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+import learn_store
+
+TZ = timezone(timedelta(hours=8))
+
+METRIC_FIELDS = [
+    "apply", "outreach", "interview", "retro",
+    "learn_min", "speaking_min", "fitness_min",
+    "income", "expense",
+]
+METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet 单独处理
+DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
+MEAL_KEYS = (
+    "week", "label", "dish", "veg", "carb", "how", "buy", "video", "tip", "icon", "next_hint",
+)
+
+TRACKS = ["job", "gig", "skill", "admin", "body"]
+TRACK_ZH = {"job": "求职", "gig": "接单", "skill": "技能", "admin": "行政", "body": "身体"}
+TRACK_WEIGHT = {"job": "50%", "gig": "25%", "skill": "15%", "admin": "机动", "body": "底线"}
+
+
+def _now() -> str:
+    return datetime.now(TZ).replace(microsecond=0).isoformat()
+
+
+def rixin_dir(chiron: Path) -> Path:
+    return chiron / "private" / "rixin"
+
+
+# ---------------------------------------------------------------- plan
+
+def load_plan(chiron: Path) -> dict:
+    p = rixin_dir(chiron) / "plan.yaml"
+    if not p.is_file():
+        return {"id": None, "days": []}
+    return learn_store.parse_curriculum_yaml(p.read_text(encoding="utf-8"))
+
+
+def plan_day(plan: dict, ds: str) -> dict | None:
+    for d in plan.get("days") or []:
+        if d.get("date") == ds:
+            return d
+    return None
+
+
+# ---------------------------------------------------------------- 每日日志
+
+def log_path(chiron: Path, ds: str) -> Path:
+    return rixin_dir(chiron) / "log" / f"{ds}.json"
+
+
+def load_log(chiron: Path, ds: str) -> dict:
+    p = log_path(chiron, ds)
+    if not p.is_file():
+        return {"date": ds, "todos": {}, "metrics": {}, "note": "", "updated": None}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {"date": ds, "todos": {}, "metrics": {}, "note": "", "updated": None}
+
+
+def save_log(chiron: Path, ds: str, data: dict) -> dict:
+    d = rixin_dir(chiron) / "log"
+    d.mkdir(parents=True, exist_ok=True)
+    data["date"] = ds
+    data["updated"] = _now()
+    log_path(chiron, ds).write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return data
+
+
+# 打卡联动指标：勾掉 todo 时自动累加对应指标（取消勾选减回，done 翻转幂等 ±）
+# kind → (metric_key, 量来源)：estimate=取 todo 时长(分钟)，one=计 1 次
+LINKED_METRIC = {
+    "speaking": ("speaking_min", "estimate"),
+    "read": ("learn_min", "estimate"),
+    "code": ("learn_min", "estimate"),
+    "course": ("learn_min", "estimate"),
+    "fitness": ("fitness_min", "estimate"),
+    "apply": ("apply", "one"),
+    "outreach": ("outreach", "one"),
+    "interview": ("interview", "one"),
+    "review": ("retro", "one"),
+}
+
+
+def set_todo_done(chiron: Path, ds: str, todo_id: str, done: bool) -> dict:
+    log = load_log(chiron, ds)
+    todos = log.setdefault("todos", {})
+    was_done = bool((todos.get(todo_id) or {}).get("done"))
+    if done:
+        todos[todo_id] = {"done": True, "at": _now()}
+    else:
+        todos.pop(todo_id, None)
+    if done != was_done:
+        plan = load_plan(chiron)
+        day = plan_day(plan, ds)
+        todo = next((t for t in (day or {}).get("todos") or [] if t.get("id") == todo_id), None)
+        link = LINKED_METRIC.get((todo or {}).get("kind") or "")
+        if link:
+            key, mode = link
+            amt = int((todo or {}).get("estimate_min") or 0) if mode == "estimate" else 1
+            if amt > 0:
+                metrics = log.setdefault("metrics", {})
+                auto = log.setdefault("metrics_auto", {})
+                delta = amt if done else -amt
+                metrics[key] = max(0, int(metrics.get(key) or 0) + delta)
+                auto[key] = max(0, int(auto.get(key) or 0) + delta)
+    return save_log(chiron, ds, log)
+
+
+def save_metrics(chiron: Path, ds: str, metrics: dict, note: str | None) -> dict:
+    """提交晚间 30 秒：只接受白名单字段，数值项强制为非负整数。"""
+    log = load_log(chiron, ds)
+    cur = log.setdefault("metrics", {})
+    for k in METRIC_FIELDS:
+        if k in metrics:
+            try:
+                cur[k] = max(0, int(metrics[k]))
+                # 手动调到低于联动累计时，联动徽标同步收敛（不虚标）
+                auto = log.get("metrics_auto")
+                if auto and k in auto:
+                    auto[k] = min(int(auto[k] or 0), cur[k])
+            except (TypeError, ValueError):
+                continue
+    if "wake" in metrics:
+        w = str(metrics["wake"])[:5]
+        if len(w) == 5 and w[2] == ":":
+            cur["wake"] = w
+    if "mood" in metrics:
+        try:
+            m = int(metrics["mood"])
+            if 1 <= m <= 5:
+                cur["mood"] = m
+        except (TypeError, ValueError):
+            pass
+    if "diet_status" in metrics:
+        ds_status = str(metrics["diet_status"] or "")
+        if ds_status in DIET_STATUS:
+            cur["diet_status"] = ds_status
+        elif ds_status == "":
+            cur.pop("diet_status", None)
+    if "diet_note" in metrics:
+        cur["diet_note"] = str(metrics["diet_note"] or "")[:200]
+    if note is not None:
+        log["note"] = str(note)[:500]
+    if "tomorrow" in metrics:
+        log["tomorrow"] = str(metrics["tomorrow"])[:120]
+    return save_log(chiron, ds, log)
+
+
+def _meal_from_day(day: dict | None) -> dict | None:
+    """从 plan day 的 meal_* 压平字段还原 meal 对象。"""
+    if not day:
+        return None
+    meal = {}
+    for k in MEAL_KEYS:
+        v = day.get(f"meal_{k}")
+        if v:
+            meal[k] = v
+    return meal or None
+
+
+# ---------------------------------------------------------------- 合并视图
+
+def enrich_day(chiron: Path, ds: str) -> dict:
+    """当日完整视图：plan todos + 完成态 + 节点标题（方案 C：课程已并入 plan）+ 指标。"""
+    plan = load_plan(chiron)
+    day = plan_day(plan, ds)
+    log = load_log(chiron, ds)
+    state = log.get("todos") or {}
+    nodes = learn_store._node_index(chiron)
+    todos = []
+    for t in (day or {}).get("todos") or []:
+        st = state.get(t["id"]) or {}
+        item = {**t, "done": bool(st.get("done")), "done_at": st.get("at")}
+        nid = t.get("node_id")
+        if nid and nid in nodes:
+            item["node_title"] = nodes[nid].get("title")
+            item["node_blurb"] = nodes[nid].get("blurb")
+            item.setdefault("graph_id", nodes[nid].get("graph_id"))
+        todos.append(item)
+    done_n = sum(1 for t in todos if t["done"])
+    try:
+        wd = date.fromisoformat(ds)
+        label_date = f"{wd.month}月{wd.day}日 周{WD_ZH[wd.weekday()]}"
+    except ValueError:
+        label_date = ds
+    return {
+        "date": ds,
+        "label_date": label_date,
+        "label": (day or {}).get("label") or "",
+        "intensity": (day or {}).get("intensity") or 0,
+        "in_plan": day is not None,
+        "todos": todos,
+        "done": done_n,
+        "total": len(todos),
+        "all_done": bool(todos) and done_n == len(todos),
+        "metrics": log.get("metrics") or {},
+        "metrics_auto": log.get("metrics_auto") or {},
+        "meal": _meal_from_day(day),
+        "note": log.get("note") or "",
+        "tomorrow": log.get("tomorrow") or "",
+    }
+
+
+def week_bundle(chiron: Path, anchor: date | None = None) -> dict:
+    if anchor is None:
+        anchor = date.today()
+    monday = anchor - timedelta(days=anchor.weekday())
+    days = []
+    for i in range(7):
+        d = monday + timedelta(days=i)
+        days.append(enrich_day(chiron, d.isoformat()))
+    done = sum(x["done"] for x in days)
+    total = sum(x["total"] for x in days)
+    return {
+        "monday": monday.isoformat(),
+        "sunday": (monday + timedelta(days=6)).isoformat(),
+        "today": date.today().isoformat(),
+        "days": days,
+        "done": done,
+        "total": total,
+        "rate": round(done / total, 3) if total else 0,
+    }
+
+
+WD_ZH = ["一", "二", "三", "四", "五", "六", "日"]
+
+
+# ---------------------------------------------------------------- 台账
+
+def load_ledger(chiron: Path) -> dict:
+    p = rixin_dir(chiron) / "ledger.json"
+    if not p.is_file():
+        return {"debts": [], "cash": {"on_hand": 0, "monthly_burn": 0}, "cashflow": [], "updated": None}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def save_ledger(chiron: Path, data: dict) -> dict:
+    data["updated"] = _now()
+    (rixin_dir(chiron) / "ledger.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return data
+
+
+def update_debt(chiron: Path, debt_id: str, patch: dict, history_note: str | None) -> dict:
+    ledger = load_ledger(chiron)
+    for d in ledger.get("debts") or []:
+        if d.get("id") == debt_id:
+            for k in ("status", "status_zh", "plan", "balance"):
+                if k in patch:
+                    d[k] = patch[k]
+            if history_note:
+                d.setdefault("history", []).append({"at": _now(), "note": str(history_note)[:300]})
+            break
+    return save_ledger(chiron, ledger)
+
+
+def update_cash(chiron: Path, on_hand: float | None, monthly_burn: float | None) -> dict:
+    ledger = load_ledger(chiron)
+    cash = ledger.setdefault("cash", {})
+    if on_hand is not None:
+        cash["on_hand"] = max(0, int(on_hand))
+        cash["baseline_date"] = date.today().isoformat()
+    if monthly_burn is not None:
+        cash["monthly_burn"] = max(0, int(monthly_burn))
+    return save_ledger(chiron, ledger)
+
+
+def cash_now(chiron: Path) -> tuple[int, int]:
+    """当前现金 = 基线 + 基线日起日志净流入（income − expense，同源不重复录入）。"""
+    ledger = load_ledger(chiron)
+    cash = ledger.get("cash") or {}
+    base = int(cash.get("on_hand") or 0)
+    burn = int(cash.get("monthly_burn") or 0)
+    baseline = cash.get("baseline_date") or "0000-00-00"
+    net = 0
+    log_dir = rixin_dir(chiron) / "log"
+    if log_dir.is_dir():
+        for p in log_dir.glob("*.json"):
+            if p.stem < baseline:
+                continue
+            try:
+                m = (json.loads(p.read_text(encoding="utf-8")).get("metrics") or {})
+            except json.JSONDecodeError:
+                continue
+            net += int(m.get("income") or 0) - int(m.get("expense") or 0)
+    return base + net, burn
+
+
+def runway_days(chiron: Path) -> int | None:
+    now, burn = cash_now(chiron)
+    if burn <= 0:
+        return None
+    return max(0, round(now / burn * 30))
+
+
+# ---------------------------------------------------------------- 统计
+
+def _iter_logs(chiron: Path, start: date, end: date):
+    for n in range((end - start).days + 1):
+        ds = (start + timedelta(days=n)).isoformat()
+        p = log_path(chiron, ds)
+        if p.is_file():
+            try:
+                yield ds, json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+
+
+def streak_days(chiron: Path) -> int:
+    """连续「全部完成」天数：从今天（若已全完成）或昨天向前数。"""
+    today = date.today()
+    cur = enrich_day(chiron, today.isoformat())
+    anchor = today if cur["all_done"] else today - timedelta(days=1)
+    n = 0
+    while True:
+        ds = anchor.isoformat()
+        day = enrich_day(chiron, ds)
+        if day["in_plan"] and day["all_done"]:
+            n += 1
+            anchor -= timedelta(days=1)
+        else:
+            break
+    return n
+
+
+def stats_range(chiron: Path, start: date, end: date) -> dict:
+    plan = load_plan(chiron)
+    state_by_date: dict[str, dict] = {}
+    for ds, log in _iter_logs(chiron, start, end):
+        state_by_date[ds] = log
+    by_track: dict[str, dict[str, int]] = {}
+    total = done_n = 0
+    for d in plan.get("days") or []:
+        ds = d.get("date") or ""
+        try:
+            dd = date.fromisoformat(ds)
+        except ValueError:
+            continue
+        if dd < start or dd > end:
+            continue
+        state = (state_by_date.get(ds) or {}).get("todos") or {}
+        for t in d.get("todos") or []:
+            track = t.get("track") or "other"
+            by_track.setdefault(track, {"total": 0, "done": 0})
+            by_track[track]["total"] += 1
+            total += 1
+            if (state.get(t["id"]) or {}).get("done"):
+                by_track[track]["done"] += 1
+                done_n += 1
+    metrics_sum: dict[str, int] = {k: 0 for k in METRIC_FIELDS}
+    days_logged = 0
+    mood_low_streak = 0
+    late_wake_streak = 0
+    prev_mood_low = False
+    prev_wake_late = False
+    for ds, log in _iter_logs(chiron, start, end):
+        m = log.get("metrics") or {}
+        if m:
+            days_logged += 1
+        for k in METRIC_FIELDS:
+            try:
+                metrics_sum[k] += int(m.get(k) or 0)
+            except (TypeError, ValueError):
+                continue
+        mood = m.get("mood")
+        wake = m.get("wake") or ""
+        mood_low = isinstance(mood, int) and mood <= 2
+        wake_late = bool(wake) and wake > "09:30"
+        mood_low_streak = mood_low_streak + 1 if mood_low and prev_mood_low else (1 if mood_low else 0)
+        late_wake_streak = late_wake_streak + 1 if wake_late and prev_wake_late else (1 if wake_late else 0)
+        prev_mood_low, prev_wake_late = mood_low, wake_late
+    now_cash, burn = cash_now(chiron)
+    return {
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "todos": {"total": total, "done": done_n,
+                  "rate": round(done_n / total, 3) if total else 0},
+        "by_track": by_track,
+        "metrics": metrics_sum,
+        "days_logged": days_logged,
+        "streak": streak_days(chiron),
+        "cash": {"now": now_cash, "monthly_burn": burn, "runway_days": runway_days(chiron)},
+        "alerts": {
+            "mood_low_days": mood_low_streak,      # 连续心情 ≤2（≥2 天触发预警）
+            "late_wake_days": late_wake_streak,    # 连续晚于 09:30 起（≥2 天触发预警）
+        },
+        "generated_at": _now(),
+    }
+
+
+def week_stats(chiron: Path, anchor: date | None = None) -> dict:
+    if anchor is None:
+        anchor = date.today()
+    monday = anchor - timedelta(days=anchor.weekday())
+    return stats_range(chiron, monday, monday + timedelta(days=6))
+
+
+def month_stats(chiron: Path) -> dict:
+    today = date.today()
+    start = date(today.year, today.month, 1)
+    end = (date(today.year + (today.month == 12), today.month % 12 + 1, 1)
+           - timedelta(days=1))
+    return stats_range(chiron, start, end)
+
+
+def all_stats(chiron: Path) -> dict:
+    plan = load_plan(chiron)
+    days = plan.get("days") or []
+    start = date.fromisoformat(days[0]["date"]) if days else date.today()
+    return stats_range(chiron, start, date.today())
+
+
+# ---------------------------------------------------------------- 里程碑与触发器
+
+def milestones(chiron: Path) -> dict:
+    """扫描 plan 中带 milestone 的 todos，汇总各里程碑完成度；触发器返回静态定义 + 当前输入。"""
+    plan = load_plan(chiron)
+    logs: dict[str, dict] = {}
+    log_dir = rixin_dir(chiron) / "log"
+    if log_dir.is_dir():
+        for p in log_dir.glob("*.json"):
+            try:
+                logs[p.stem] = json.loads(p.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+    groups: dict[str, dict[str, Any]] = {}
+    for d in plan.get("days") or []:
+        ds = d.get("date") or ""
+        state = (logs.get(ds) or {}).get("todos") or {}
+        for t in d.get("todos") or []:
+            ms = t.get("milestone")
+            if not ms:
+                continue
+            g = groups.setdefault(ms, {"id": ms, "total": 0, "done": 0, "items": []})
+            g["total"] += 1
+            is_done = bool((state.get(t["id"]) or {}).get("done"))
+            if is_done:
+                g["done"] += 1
+            g["items"].append({"date": ds, "title": t.get("title"), "done": is_done})
+    MS_ZH = {
+        "w1-admin": "W1 行政冲刺（律师方案锁定 / 社保卡 / 银行卡）",
+        "w2-admin": "W2 行政收尾（公积金 / 失业转移 / 涉诉自查）",
+        "gig-first": "接单首单（发小项目报价 → 定金）",
+        "debt-first": "第一家停息挂账（T3 触发后）",
+    }
+    for ms, g in groups.items():
+        g["title"] = MS_ZH.get(ms, ms)
+        g["complete"] = g["total"] > 0 and g["done"] == g["total"]
+    st = week_stats(chiron)
+    triggers = [
+        {"id": "T1", "condition": "连续 8 周无 offer", "action": "换城市评估（深圳 > 杭州，先拿 offer 再搬）"},
+        {"id": "T2", "condition": "拿到海外远程美元 offer", "action": "留长沙（地理套利）"},
+        {"id": "T3", "condition": "月收入稳定 >25k 且持续 3 个月", "action": "启动大额停息挂账"},
+        {"id": "T4", "condition": "副业连续 6 月 >2 万 + 12 月储备 + 无失信 + 债务过半", "action": "才允许评估创业"},
+    ]
+    return {
+        "milestones": sorted(groups.values(), key=lambda g: g["id"]),
+        "triggers": triggers,
+        "context": {"streak": st["streak"], "runway_days": st["cash"]["runway_days"],
+                    "week_rate": st["todos"]["rate"]},
+        "generated_at": _now(),
+    }
+
+
+# ---------------------------------------------------------------- 周复盘草稿
+
+def write_review_draft(chiron: Path, anchor: date | None = None) -> dict:
+    if anchor is None:
+        anchor = date.today()
+    monday = anchor - timedelta(days=anchor.weekday())
+    sunday = monday + timedelta(days=6)
+    st = stats_range(chiron, monday, sunday)
+    reviews = rixin_dir(chiron) / "reviews"
+    reviews.mkdir(parents=True, exist_ok=True)
+    iso_year, iso_week, _ = monday.isocalendar()
+    period = f"week-{iso_year}w{iso_week:02d}"
+    stamp = datetime.now(TZ).strftime("%H%M")
+    path = reviews / f"{period}-{stamp}.md"
+
+    lines = [
+        f"# 周复盘草稿 · {iso_year} 第 {iso_week} 周",
+        "",
+        f"> 生成于 {st['generated_at']} · **草稿**。区间 {st['start']} → {st['end']}",
+        "",
+        "## 数据汇总",
+        "",
+        f"- 计划完成：{st['todos']['done']}/{st['todos']['total']}（{int(st['todos']['rate'] * 100)}%）",
+    ]
+    for track in TRACKS:
+        v = (st.get("by_track") or {}).get(track)
+        if v and v["total"]:
+            lines.append(f"  - {TRACK_ZH[track]}：{v['done']}/{v['total']}")
+    m = st["metrics"]
+    # 饮食统计：扫本周 log
+    diet_ok = diet_over = diet_out = 0
+    diet_notes: list[str] = []
+    diet_out_streak = 0
+    prev_out = False
+    for n in range(7):
+        ds = (monday + timedelta(days=n)).isoformat()
+        dm = (load_log(chiron, ds).get("metrics") or {})
+        stt = dm.get("diet_status")
+        if stt == "ok":
+            diet_ok += 1
+            prev_out = False
+        elif stt == "over":
+            diet_over += 1
+            prev_out = False
+        elif stt == "out":
+            diet_out += 1
+            diet_out_streak = diet_out_streak + 1 if prev_out else 1
+            prev_out = True
+        else:
+            prev_out = False
+        if stt in ("over", "out") and dm.get("diet_note"):
+            diet_notes.append(f"- {ds}：{'⚠️' if stt == 'over' else '❌'} {dm['diet_note']}")
+    diet_logged = diet_ok + diet_over + diet_out
+    diet_rate = round(diet_ok / diet_logged * 100) if diet_logged else 0
+    lines += [
+        "",
+        "## 指标",
+        "",
+        f"- 漏斗：投递 {m['apply']} · 人脉触达 {m['outreach']} · 面试 {m['interview']} · 复盘 {m['retro']}",
+        f"- 投入：学习 {m['learn_min']}min · 口语 {m['speaking_min']}min · 运动 {m['fitness_min']}min",
+        f"- 收支：+{m['income']} / −{m['expense']}（约数）",
+        f"- 现金跑道：{st['cash']['runway_days']} 天（现存 ≈{st['cash']['now']}）",
+        f"- 预警：连续心情≤2 计 {st['alerts']['mood_low_days']} 天 · 连续晚起 {st['alerts']['late_wake_days']} 天",
+        "",
+        "## 饮食",
+        "",
+        f"- 执行：✅ {diet_ok} 天 · ⚠️ {diet_over} 天 · ❌ {diet_out} 天"
+        + (f"（执行率 {diet_rate}%）" if diet_logged else "（本周未记录）"),
+    ]
+    if diet_out_streak >= 2:
+        lines.append(f"- ⚠️ 连续外食/暴食 {diet_out_streak} 天——检查是否压力性进食")
+    if diet_notes:
+        lines.append("- 偏离记录：")
+        lines.extend(diet_notes)
+    lines += [
+        "",
+        "## 日记摘录",
+        "",
+    ]
+    for n in range(7):
+        ds = (monday + timedelta(days=n)).isoformat()
+        note = (load_log(chiron, ds).get("note") or "").strip()
+        if note:
+            lines.append(f"- {ds}：{note}")
+    lines += [
+        "",
+        "## 三段自评（手写）",
+        "",
+        "- 本周最大进展：",
+        "- 卡点：",
+        "- 下周调整（plan.yaml 强度 / 投递策略 / 作息）：",
+        "",
+    ]
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return {"path": str(path.relative_to(chiron)), "period": period,
+            "rate": st["todos"]["rate"], "generated_at": st["generated_at"]}

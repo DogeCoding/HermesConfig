@@ -1,0 +1,642 @@
+/* ============================================================
+   日新 RIXIN · v2.2 定稿
+   只引用 KB 既有主题 token，零写死颜色；轨道色复用 --tag-* 回退 accent。
+   唯一跨主题常量：朱砂印（.rx-seal）。
+   ============================================================ */
+
+.rx-page {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.15rem 0 calc(2.5rem + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.main-col:has(.rx-page) {
+  /* 吃满主栏，避免右侧大片空黑（对齐 learn-page 策略） */
+  max-width: none;
+}
+
+/* —— 页首 + 统计前置（hairline 骨架，无卡片） —— */
+.rx-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.rx-hero-top h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.rx-date {
+  color: var(--ink-faint);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.rx-day-nav {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--ink-dim);
+  border-radius: 6px;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.rx-day-nav:hover { color: var(--accent); border-color: var(--accent); }
+
+.rx-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.rx-stat { padding: 0.65rem 0.2rem 0.6rem; text-align: center; min-width: 0; }
+.rx-stat + .rx-stat { border-left: 1px solid var(--line); }
+.rx-stat strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.rx-stat strong em { font-style: normal; font-size: 0.7rem; color: var(--ink-dim); margin-left: 0.08rem; }
+.rx-stat span { font-size: 0.66rem; color: var(--ink-faint); letter-spacing: 0.05em; }
+
+/* —— 页内 Tab：hairline 下划线式 —— */
+.rx-tabs {
+  display: flex;
+  gap: 1.15rem;
+  margin-top: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.rx-tabs button {
+  background: none; border: 0; padding: 0.45rem 0.1rem;
+  color: var(--ink-dim); font-size: 0.88rem;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  cursor: pointer;
+}
+.rx-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.rx-tabs .rx-tab-off { opacity: 0.45; cursor: default; }
+
+/* —— 今日进度 —— */
+.rx-progress { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.85rem; }
+.rx-progress .rx-bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.rx-progress .rx-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.25s ease; }
+.rx-progress > span { font-size: 0.78rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rx-empty {
+  margin-top: 1rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem 1rem;
+  color: var(--ink-faint);
+  font-size: 0.88rem;
+  text-align: center;
+  line-height: 1.6;
+  background: var(--surface-muted);
+}
+
+/* —— 五轨道清单：hairline —— */
+.rx-track { margin-top: 1.05rem; }
+.rx-track.t-job    { --rx-c: var(--tag-code, var(--accent)); }
+.rx-track.t-income { --rx-c: var(--tag-interview, var(--accent)); }
+.rx-track.t-skill  { --rx-c: var(--tag-read, var(--accent)); }
+.rx-track.t-admin  { --rx-c: var(--tag-sources, var(--accent)); }
+.rx-track.t-body   { --rx-c: var(--tag-review, var(--accent)); }
+.rx-track > header {
+  display: flex; align-items: center; gap: 0.45rem;
+  margin-bottom: 0.1rem;
+}
+.rx-track .rx-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--rx-c, var(--accent)); flex-shrink: 0; display: inline-block; }
+.rx-track h3 { margin: 0; font-family: var(--font-display); font-size: 0.98rem; font-weight: 600; }
+.rx-track .rx-weight { font-size: 0.68rem; color: var(--ink-faint); }
+.rx-track .rx-quota { margin-left: auto; font-size: 0.72rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+.rx-learn-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.5rem 0 0.1rem;
+  font-size: 0.74rem;
+  color: var(--ink-dim);
+}
+
+.rx-list { list-style: none; margin: 0; padding: 0; }
+.rx-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.65rem; align-items: center;
+  padding: 0.58rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.rx-item:last-child { border-bottom: 0; }
+.rx-check {
+  width: 1.35rem; height: 1.35rem; border-radius: 50%;
+  border: 1.5px solid var(--hover-line);
+  background: transparent; color: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.72rem; padding: 0; cursor: pointer;
+  transition: transform 0.15s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s;
+}
+.rx-check:active { transform: scale(0.88); }
+.rx-item.done .rx-check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); animation: rx-pop 0.32s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes rx-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.rx-title { font-size: 0.92rem; line-height: 1.35; transition: color 0.3s ease; }
+.rx-item { transition: background 0.15s ease; border-radius: 6px; }
+.rx-item:active { background: var(--surface-muted); }
+.rx-item.done .rx-title { text-decoration: line-through; color: var(--ink-faint); }
+/* 轨道全部完成：quota 点亮 */
+.rx-track.all-done .rx-quota { color: var(--accent); font-weight: 600; }
+.rx-track.all-done .rx-quota::after { content: " ✓"; }
+/* 统计数字入场 */
+@keyframes rx-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.rx-hero .rx-stat { animation: rx-rise 0.4s ease both; }
+.rx-hero .rx-stat:nth-child(2) { animation-delay: 0.06s; }
+.rx-hero .rx-stat:nth-child(3) { animation-delay: 0.12s; }
+.rx-ms {
+  display: inline-block;
+  margin-left: 0.45rem;
+  font-size: 0.64rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+  vertical-align: 0.06rem;
+}
+.rx-notes { display: block; font-size: 0.7rem; color: var(--ink-faint); margin-top: 0.1rem; text-decoration: none; }
+.rx-item.done .rx-notes { text-decoration: none; }
+.rx-meta { font-size: 0.7rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* —— TODO 摘要抽屉（课程卡 / notes 行内展开，同轨手风琴） —— */
+.rx-item .rx-main { min-width: 0; }
+.rx-item.rx-x .rx-line { cursor: pointer; }
+.rx-line { display: flex; align-items: baseline; gap: 0.3rem; }
+.rx-line .rx-title { flex: 1; min-width: 0; }
+.rx-chev {
+  flex-shrink: 0; color: var(--ink-faint); font-size: 0.6rem;
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-block; margin-left: 0.15rem;
+}
+.rx-item.open .rx-chev { transform: rotate(180deg); color: var(--accent); }
+.rx-drawer {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.rx-item.open .rx-drawer, .rx-acc.open .rx-drawer { grid-template-rows: 1fr; }
+.rx-drawer-in { overflow: hidden; min-height: 0; }
+.rx-card-sum {
+  margin: 0.45rem 0 0.35rem;
+  padding: 0.55rem 0.7rem 0.6rem;
+  border-left: 2px solid var(--rx-c, var(--accent));
+  background: var(--surface-muted);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.78rem; line-height: 1.6; color: var(--ink-dim);
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity 0.25s ease 0.05s, transform 0.25s ease 0.05s;
+}
+.rx-item.open .rx-card-sum { opacity: 1; transform: none; }
+.rx-card-sum .rx-sum-title { color: var(--ink); font-weight: 600; font-size: 0.8rem; }
+.rx-card-sum .rx-sum-path { font-size: 0.66rem; color: var(--ink-faint); font-weight: 400; }
+.rx-card-sum .rx-open-card {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  white-space: nowrap;
+  margin-top: 0.4rem; padding: 0.18rem 0.55rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--accent); font-size: 0.7rem; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.rx-card-sum .rx-open-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* —— 课程徽标（Agent / Flutter） —— */
+.rx-badge {
+  display: inline-block; flex-shrink: 0;
+  font-size: 0.62rem; line-height: 1; letter-spacing: 0.03em;
+  color: var(--rx-c, var(--accent));
+  border: 1px solid color-mix(in srgb, var(--rx-c, var(--accent)) 45%, transparent);
+  border-radius: 4px; padding: 0.14rem 0.32rem;
+  margin-right: 0.35rem; vertical-align: 0.1rem;
+}
+
+/* —— 晚间 30 秒 —— */
+.rx-evening { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 0.85rem; }
+.rx-evening > h3 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-display); font-size: 0.95rem; font-weight: 600;
+  display: flex; justify-content: space-between; align-items: baseline;
+}
+.rx-evening > h3 span { font-family: var(--font-ui); font-weight: 400; font-size: 0.68rem; color: var(--ink-faint); }
+.rx-ev-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.42rem 0; font-size: 0.85rem; flex-wrap: wrap; }
+.rx-ev-row > label { width: 3.4rem; flex-shrink: 0; color: var(--ink-dim); font-size: 0.76rem; }
+.rx-moods { display: flex; gap: 0.38rem; flex-wrap: wrap; }
+.rx-mood {
+  width: 2.15rem; height: 2.15rem; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--ink-faint); font-size: 1.15rem; line-height: 1; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s, filter 0.15s;
+  filter: grayscale(0.35) opacity(0.75);
+}
+.rx-mood:hover { filter: none; transform: scale(1.08); }
+.rx-mood:active { transform: scale(0.9); }
+.rx-mood.on {
+  border-color: var(--accent); background: var(--accent-soft);
+  filter: none; transform: scale(1.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.rx-chip-input {
+  border: 1px solid var(--line); background: var(--surface-input); color: var(--ink);
+  border-radius: 8px; padding: 0.34rem 0.6rem; font-size: 0.84rem; width: 7.5rem;
+  font-family: inherit;
+}
+.rx-chip-input.rx-grow { flex: 1; min-width: 10rem; }
+.rx-ev-row .rx-hint { font-size: 0.68rem; color: var(--ink-faint); }
+.rx-save {
+  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 0.36rem 0.95rem; font-size: 0.8rem; cursor: pointer;
+}
+.rx-save:hover { background: var(--accent-hover); }
+
+/* —— 晚间收纳手风琴（三段：收支 / 指标 / 作息与明日） —— */
+.rx-acc { border-top: 1px solid var(--line); }
+.rx-acc-h {
+  width: 100%; display: flex; align-items: center; gap: 0.5rem;
+  background: none; border: 0; padding: 0.55rem 0.1rem;
+  font: inherit; font-size: 0.8rem; color: var(--ink-dim);
+  cursor: pointer; text-align: left;
+}
+.rx-acc-h:hover { color: var(--ink); }
+.rx-acc-h .rx-chev { margin-left: auto; }
+.rx-acc.open .rx-acc-h .rx-chev { transform: rotate(180deg); color: var(--accent); }
+.rx-acc-chips { display: flex; gap: 0.3rem; flex-wrap: wrap; min-width: 0; }
+.rx-chip {
+  font-size: 0.64rem; color: var(--ink-faint);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 0.08rem 0.45rem; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rx-chip.filled {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+}
+.rx-acc .rx-drawer-in > div { padding-bottom: 0.5rem; }
+
+/* —— 收支下拉（箭头用 border 三角继承颜色，零写死色） —— */
+.rx-sel-wrap { position: relative; display: inline-flex; align-items: center; }
+.rx-sel-wrap select {
+  appearance: none; -webkit-appearance: none;
+  border: 1px solid var(--line); background: var(--surface-input); color: var(--ink);
+  border-radius: 8px; padding: 0.34rem 1.7rem 0.34rem 0.6rem;
+  font-size: 0.84rem; font-family: inherit; cursor: pointer; min-width: 8rem;
+}
+.rx-sel-wrap .rx-sel-arrow {
+  position: absolute; right: 0.6rem; pointer-events: none;
+  width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-top: 5px solid var(--ink-faint);
+}
+
+/* —— 指标：紧凑行列表 + 打卡联动徽标 —— */
+.rx-mlist { padding: 0.15rem 0 0.45rem; }
+.rx-mrow {
+  display: flex; align-items: center; gap: 0.55rem;
+  padding: 0.34rem 0; border-bottom: 1px dashed var(--line);
+  font-size: 0.85rem;
+}
+.rx-mrow:last-child { border-bottom: 0; }
+.rx-mrow > label { width: 3.2rem; flex-shrink: 0; color: var(--ink-dim); font-size: 0.76rem; }
+.rx-mrow.zero > label, .rx-mrow.zero .rx-step-v { color: var(--ink-faint); }
+.rx-mauto {
+  font-size: 0.58rem; line-height: 1; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  border-radius: 999px; padding: 0.16rem 0.38rem; letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.rx-mctl { margin-left: auto; display: flex; align-items: center; gap: 0.12rem; }
+.rx-mctl button {
+  width: 1.55rem; height: 1.55rem; flex-shrink: 0;
+  border: 1px solid var(--line); background: transparent; border-radius: 6px;
+  color: var(--ink-dim); font-size: 0.9rem; line-height: 1; cursor: pointer; padding: 0;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.rx-mctl button:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.rx-mctl button:active { transform: scale(0.9); }
+.rx-mctl .rx-step-v { min-width: 3.4rem; text-align: center; font-variant-numeric: tabular-nums; font-size: 0.86rem; }
+.rx-mctl .rx-step-v em { font-style: normal; font-size: 0.62rem; color: var(--ink-faint); margin-left: 0.1rem; }
+
+/* —— 朱砂印：唯一跨主题常量 —— */
+.rx-seal-zone { margin-top: 1.7rem; display: flex; flex-direction: column; align-items: center; gap: 0.55rem; }
+.rx-seal {
+  width: 4rem; height: 4rem;
+  border-radius: 0.55rem;
+  background: linear-gradient(150deg, #c0432f, #a2301f);
+  color: #f7ead8;
+  display: flex; align-items: center; justify-content: center;
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 1.45rem; line-height: 1;
+  writing-mode: vertical-rl; letter-spacing: 0.12em;
+  transform: rotate(-4deg);
+  border: 2px solid rgba(247, 234, 216, 0.55);
+  box-shadow: 0 8px 20px rgba(162, 48, 31, 0.35);
+}
+.rx-seal.rx-seal-in { animation: rx-stamp 0.28s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.rx-seal.ghost {
+  background: transparent;
+  border: 2px dashed var(--line);
+  color: var(--ink-faint);
+  box-shadow: none;
+  writing-mode: horizontal-tb;
+  font-size: 0.72rem; letter-spacing: 0.25em;
+  transform: none;
+}
+.rx-seal-note { font-size: 0.68rem; color: var(--ink-faint); }
+
+@keyframes rx-stamp {
+  0% { transform: scale(1.9) rotate(-14deg); opacity: 0; }
+  62% { transform: scale(0.94) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rx-seal.rx-seal-in, .rx-item.done .rx-check, .rx-hero .rx-stat { animation: none; }
+  .rx-check, .rx-drawer, .rx-chev, .rx-card-sum, .rx-title, .rx-mood, .rx-mctl button { transition: none; }
+}
+
+/* —— 周历 —— */
+.rx-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 0.9rem;
+}
+.rx-wcell {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--ink);
+  padding: 0.45rem 0.2rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.14rem;
+  cursor: pointer;
+  font: inherit;
+}
+.rx-wcell:hover { border-color: var(--hover-line); background: var(--bg-card-hover); }
+.rx-wcell.is-today { box-shadow: inset 0 0 0 1px var(--accent); }
+.rx-wcell.is-sel { border-color: var(--accent); background: var(--accent-soft); }
+.rx-wcell.is-full .rx-wcell-q { color: var(--accent); font-weight: 600; }
+.rx-wcell-wd { font-size: 0.62rem; color: var(--ink-faint); }
+.rx-wcell strong { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; }
+.rx-wcell-q { font-size: 0.66rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.rx-wcell-bar { width: 100%; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 0.1rem; }
+.rx-wcell-bar i { display: block; height: 100%; background: var(--accent); }
+
+/* 周历五轨筛选 + 日格类别点阵 */
+.rx-week-filter {
+  display: flex; flex-wrap: wrap; gap: 0.35rem;
+  margin-top: 0.75rem; align-items: center;
+}
+.rx-wf {
+  border: 1px solid var(--line); background: transparent; color: var(--ink-dim);
+  border-radius: 999px; padding: 0.22rem 0.55rem; font-size: 0.72rem; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, opacity 0.15s;
+}
+.rx-wf:hover { border-color: var(--hover-line); color: var(--ink); }
+.rx-wf.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+.rx-wcell-tracks {
+  display: flex; gap: 3px; justify-content: center; width: 100%;
+  margin-top: 0.18rem; min-height: 6px;
+}
+.rx-tdot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--line); opacity: 0.35; flex-shrink: 0;
+}
+.rx-tdot.t-job.on    { background: var(--tag-code, var(--accent)); opacity: 1; }
+.rx-tdot.t-income.on { background: var(--tag-interview, var(--accent)); opacity: 1; }
+.rx-tdot.t-skill.on  { background: var(--tag-read, var(--accent)); opacity: 1; }
+.rx-tdot.t-admin.on  { background: var(--tag-sources, var(--accent)); opacity: 1; }
+.rx-tdot.t-body.on   { background: var(--tag-review, var(--accent)); opacity: 1; }
+
+.rx-wcell.is-dim { opacity: 0.28; }
+.rx-wcell.is-hit { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.rx-wcell.is-hit.is-sel { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.rx-sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 0;
+  padding: 0.5rem 0 0.3rem;
+}
+.rx-sum > div { text-align: center; }
+.rx-sum strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rx-sum strong em { font-style: normal; font-size: 0.64rem; color: var(--ink-dim); margin-left: 0.06rem; }
+.rx-sum span { font-size: 0.64rem; color: var(--ink-faint); }
+
+/* —— 21:00 后晚间结算提醒 —— */
+.rx-evening.due > h3 { color: var(--accent); }
+.rx-today-btn { width: auto; padding: 0 0.45rem; font-size: 0.7rem; color: var(--accent); border-color: var(--accent); }
+
+/* —— 饮食三态 —— */
+.rx-diets { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.rx-diet {
+  border: 1px solid var(--line); background: transparent; color: var(--ink-dim);
+  border-radius: 999px; padding: 0.28rem 0.65rem; font-size: 0.74rem; cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.12s;
+}
+.rx-diet:hover { border-color: var(--accent); color: var(--ink); }
+.rx-diet:active { transform: scale(0.96); }
+.rx-diet.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+/* —— 今日食谱卡片 —— */
+.rx-meal-acc { margin-top: 1.1rem; border-top: 1px solid var(--line); }
+.rx-meal-body { padding: 0.35rem 0 0.55rem; font-size: 0.82rem; line-height: 1.55; color: var(--ink-dim); }
+.rx-meal-dish { color: var(--ink); margin-bottom: 0.35rem; font-size: 0.9rem; }
+.rx-meal-row { display: grid; grid-template-columns: 2.4rem 1fr; gap: 0.4rem; padding: 0.12rem 0; }
+.rx-meal-row > span { color: var(--ink-faint); font-size: 0.7rem; padding-top: 0.12rem; }
+.rx-meal-how {
+  margin: 0.35rem 0; padding: 0.5rem 0.65rem;
+  background: var(--surface-muted); border-radius: 8px;
+  border-left: 2px solid var(--accent); font-size: 0.78rem; line-height: 1.55;
+}
+.rx-meal-tip { margin-top: 0.35rem; font-size: 0.72rem; color: var(--accent); }
+.rx-meal-next {
+  margin-top: 0.45rem; padding: 0.4rem 0.55rem;
+  border: 1px dashed var(--line); border-radius: 8px;
+  font-size: 0.74rem; color: var(--ink-dim);
+}
+.rx-wcell-diet { margin-left: 0.15rem; font-style: normal; font-size: 0.55rem; }
+.rx-diet-sum {
+  margin: 0.55rem 0 0.2rem; font-size: 0.78rem; color: var(--ink-dim);
+  padding: 0.35rem 0; border-top: 1px dashed var(--line);
+}
+
+/* —— 周历：永远上下栈（不被今日页左右分栏误伤） —— */
+.rx-week-page { display: block !important; max-width: 54rem; }
+.rx-week-page .rx-week-detail { margin-top: 1.1rem; }
+.rx-week-page .rx-week-sum { max-width: none; }
+.rx-wcell-mood { margin-left: 0.2rem; font-style: normal; font-size: 0.7rem; }
+.rx-week-page .rx-sum {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 700px) {
+  .rx-week-page .rx-sum { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* —— 桌面端三档（断点按视口，侧栏已占 ~200px；仅今日页） —— */
+/* 中屏 ≥1160px：轨道双列 + 密度放开 */
+@media (min-width: 1160px) {
+  .rx-page:not(.rx-week-page) { max-width: 54rem; }
+  .rx-page:not(.rx-week-page) .rx-tracks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.5rem; align-items: start; }
+  .rx-page:not(.rx-week-page) .rx-evening { max-width: 34rem; }
+  .rx-item { padding: 0.7rem 0; }
+  .rx-title { font-size: 0.95rem; }
+  .rx-card-sum { font-size: 0.84rem; }
+  .rx-seal { width: 3rem; height: 3rem; font-size: 1.1rem; }
+  .rx-seal-zone { margin-top: 1.2rem; }
+}
+/* 大屏 ≥1500px：左主右副（轨道双列占左，统计/晚间/印章右侧 sticky）——仅今日页 */
+@media (min-width: 1500px) {
+  .rx-page:not(.rx-week-page) { max-width: 66rem; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; column-gap: 2.5rem; align-items: start; }
+  .rx-page:not(.rx-week-page) .rx-hero,
+  .rx-page:not(.rx-week-page) .rx-tabs,
+  .rx-page:not(.rx-week-page) .rx-progress,
+  .rx-page:not(.rx-week-page) .rx-empty { grid-column: 1 / -1; }
+  .rx-page:not(.rx-week-page) .rx-tracks { grid-column: 1; }
+  .rx-page:not(.rx-week-page) .rx-evening {
+    grid-column: 2;
+    margin-top: 1.05rem; max-width: none;
+    position: sticky; top: 1rem;
+  }
+  .rx-page:not(.rx-week-page) .rx-seal-zone { grid-column: 2; }
+  .rx-week-page { max-width: 58rem; }
+}
+@media (max-width: 400px) {
+  .rx-week-strip { gap: 4px; }
+  .rx-wcell strong { font-size: 0.92rem; }
+}
+
+/* —— 手机日新：字号加大、呼吸感、触控热区（含桌面站 spoof） —— */
+@media (max-width: 860px), (max-device-width: 920px) and (hover: none) {
+  .rx-page {
+    padding: 0.1rem 0.15rem calc(3rem + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+  .rx-hero-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+  .rx-hero-top h2 { font-size: 1.85rem; }
+  .rx-date {
+    font-size: 0.88rem;
+    white-space: normal;
+    line-height: 1.35;
+    gap: 0.5rem;
+  }
+  .rx-day-nav {
+    width: 2rem; height: 2rem;
+    font-size: 1rem;
+  }
+  .rx-stats { margin-top: 1rem; }
+  .rx-stat { padding: 0.75rem 0.15rem 0.7rem; }
+  .rx-stat strong { font-size: 1.55rem; }
+  .rx-stat span { font-size: 0.72rem; }
+
+  .rx-tabs { gap: 1.4rem; margin-top: 1rem; }
+  .rx-tabs button { font-size: 1rem; padding: 0.55rem 0.15rem; }
+
+  .rx-progress { margin-top: 1rem; gap: 0.85rem; }
+  .rx-progress > span { font-size: 0.88rem; }
+  .rx-progress .rx-bar { height: 8px; border-radius: 4px; }
+
+  .rx-track { margin-top: 1.35rem; }
+  .rx-track h3 { font-size: 1.08rem; }
+  .rx-track .rx-weight { font-size: 0.76rem; }
+  .rx-track .rx-quota { font-size: 0.8rem; }
+
+  .rx-item {
+    padding: 0.85rem 0.35rem 0.85rem 0;
+    gap: 0.75rem;
+    /* 右侧给 chevron 留空，避免贴边被挡 */
+    padding-right: 0.25rem;
+  }
+  .rx-check {
+    width: 1.65rem; height: 1.65rem;
+    font-size: 0.85rem;
+  }
+  .rx-title { font-size: 1.02rem; line-height: 1.45; }
+  .rx-meta { font-size: 0.78rem; }
+  .rx-chev { font-size: 0.75rem; padding: 0.35rem; margin-left: 0.2rem; }
+  .rx-ms { font-size: 0.7rem; padding: 0.1rem 0.45rem; }
+
+  .rx-evening { margin-top: 1.75rem; padding-top: 1.1rem; }
+  .rx-evening > h3 { font-size: 1.08rem; margin-bottom: 0.55rem; }
+  .rx-evening > h3 span { font-size: 0.74rem; }
+  .rx-ev-row {
+    padding: 0.65rem 0;
+    gap: 0.7rem;
+    font-size: 0.95rem;
+    align-items: flex-start;
+  }
+  .rx-ev-row > label {
+    width: 3.6rem;
+    font-size: 0.88rem;
+    padding-top: 0.45rem;
+  }
+  .rx-mood {
+    width: 2.45rem; height: 2.45rem;
+    font-size: 1.28rem;
+  }
+  .rx-diets { gap: 0.45rem; width: 100%; }
+  .rx-diet {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.84rem;
+    min-height: 2.4rem;
+  }
+  .rx-chip-input {
+    font-size: 0.95rem;
+    padding: 0.5rem 0.7rem;
+    min-height: 2.5rem;
+  }
+  .rx-save {
+    padding: 0.5rem 1.1rem;
+    font-size: 0.9rem;
+    min-height: 2.5rem;
+  }
+  .rx-hint { font-size: 0.74rem; line-height: 1.4; width: 100%; margin-top: 0.15rem; }
+  .rx-acc-h { padding: 0.75rem 0.15rem; font-size: 0.92rem; }
+  .rx-chip { font-size: 0.72rem; padding: 0.14rem 0.5rem; }
+
+  .rx-meal-acc { margin-top: 1.35rem; }
+  .rx-meal-body { font-size: 0.9rem; }
+  .rx-meal-dish { font-size: 1rem; }
+  .rx-meal-how { font-size: 0.86rem; padding: 0.65rem 0.75rem; }
+
+  .rx-week-filter { margin-top: 0.9rem; gap: 0.4rem; }
+  .rx-wf { padding: 0.35rem 0.7rem; font-size: 0.8rem; min-height: 2.1rem; }
+  .rx-wcell { padding: 0.55rem 0.15rem 0.55rem; border-radius: 12px; }
+  .rx-wcell strong { font-size: 1.1rem; }
+  .rx-wcell-q { font-size: 0.72rem; }
+  .rx-tdot { width: 6px; height: 6px; }
+
+  .rx-seal-zone { margin-top: 2rem; }
+}

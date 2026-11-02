@@ -1,0 +1,793 @@
+/* 日新 RIXIN · 今日打卡 + 周历（对齐 learn.js 控制器模式） */
+(() => {
+  const TRACKS = [
+    { id: "job", zh: "求职", weight: "50%", cls: "t-job" },
+    { id: "gig", zh: "接单", weight: "25%", cls: "t-income" },
+    { id: "skill", zh: "技能", weight: "15%", cls: "t-skill" },
+    { id: "admin", zh: "行政", weight: "机动", cls: "t-admin" },
+    { id: "body", zh: "身体", weight: "底线", cls: "t-body" },
+  ];
+  const KIND_LABEL = {
+    errand: "办事", doc: "文档", apply: "投递", outreach: "触达",
+    read: "读卡", code: "编码", interview: "面试", review: "复盘",
+    fitness: "运动", speaking: "口语", course: "课程",
+  };
+  const GRAPH_BADGE = { agent: "Agent", "client-flutter": "Flutter" };
+  const EVENING_OPEN_KEY = "rixin.eveningOpen";
+  const METRIC_DEFS = [
+    { key: "apply", label: "投递", step: 1 },
+    { key: "outreach", label: "触达", step: 1 },
+    { key: "interview", label: "面试", step: 1 },
+    { key: "retro", label: "复盘", step: 1 },
+    { key: "learn_min", label: "学习", step: 15, unit: "min" },
+    { key: "speaking_min", label: "口语", step: 10, unit: "min" },
+    { key: "fitness_min", label: "运动", step: 10, unit: "min" },
+  ];
+  const MONEY_STEPS = [0, 50, 100, 200, 500];
+  const WD_ZH = ["一", "二", "三", "四", "五", "六", "日"];
+  /* 心情表情：底层仍存 1–5，与已有 log / 预警逻辑兼容 */
+  const MOOD_FACES = [
+    { v: 1, face: "😞", label: "很差" },
+    { v: 2, face: "😕", label: "偏低" },
+    { v: 3, face: "😐", label: "一般" },
+    { v: 4, face: "🙂", label: "不错" },
+    { v: 5, face: "😄", label: "很好" },
+  ];
+  const DIET_OPTS = [
+    { v: "ok", label: "✅ 按计划" },
+    { v: "over", label: "⚠️ 多吃了" },
+    { v: "out", label: "❌ 外食/暴食" },
+  ];
+  function moodFace(v) {
+    const hit = MOOD_FACES.find((m) => m.v === v);
+    return hit ? hit.face : "";
+  }
+  function dietDot(status) {
+    if (status === "ok") return "🟢";
+    if (status === "over") return "🟡";
+    if (status === "out") return "🔴";
+    return "";
+  }
+
+  function api(base, path, opts) {
+    return fetch(base + path, {
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      ...opts,
+    }).then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || String(r.status));
+      return data;
+    });
+  }
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function parseISO(d) {
+    const [y, m, day] = d.split("-").map(Number);
+    return new Date(y, m - 1, day);
+  }
+
+  function addDays(iso, n) {
+    const dt = parseISO(iso);
+    dt.setDate(dt.getDate() + n);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function todayIso() {
+    const dt = new Date();
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function createController(opts) {
+    const state = {
+      view: "today",
+      date: null,          // 今日视图选中日期
+      day: null,           // /api/rixin/today
+      stats: null,         // /api/rixin/stats?range=week
+      week: null,          // /api/rixin/week
+      anchor: null,        // 周历锚点
+      weekSel: null,       // 周历选中日期
+      savedHint: "",
+      draftPath: "",
+      eveningOpen: (() => {
+        try {
+          return JSON.parse(localStorage.getItem(EVENING_OPEN_KEY) || "{}");
+        } catch (_) {
+          return {};
+        }
+      })(),
+      weekTrackFilter: null, // 周历五轨筛选：null=全部，或 track id
+    };
+
+    async function loadDay(dateIso) {
+      const ds = dateIso || state.date || todayIso();
+      const q = `?date=${encodeURIComponent(ds)}`;
+      const [day, stats] = await Promise.all([
+        api(opts.base(), `/api/rixin/today${q}`),
+        api(opts.base(), `/api/rixin/stats?range=week`),
+      ]);
+      state.day = day;
+      state.stats = stats;
+      state.date = day.date;
+      state.savedHint = "";
+    }
+
+    async function loadWeek(anchorIso) {
+      const q = anchorIso ? `?anchor=${encodeURIComponent(anchorIso)}` : "";
+      const [week, stats] = await Promise.all([
+        api(opts.base(), `/api/rixin/week${q}`),
+        api(opts.base(), `/api/rixin/stats?range=week${anchorIso ? `&anchor=${encodeURIComponent(anchorIso)}` : ""}`),
+      ]);
+      state.week = week;
+      state.stats = stats;
+      state.anchor = week.monday;
+      if (!state.weekSel || state.weekSel < week.monday || state.weekSel > week.sunday) {
+        state.weekSel =
+          week.today >= week.monday && week.today <= week.sunday ? week.today : week.monday;
+      }
+    }
+
+    /* ---------------- 今日页 ---------------- */
+
+    function statsStripHtml() {
+      const st = state.stats || {};
+      const streak = st.streak ?? 0;
+      const runway = st.cash && st.cash.runway_days != null ? st.cash.runway_days : null;
+      const rate = st.todos ? Math.round((st.todos.rate || 0) * 100) : 0;
+      return `<div class="rx-stats">
+        <div class="rx-stat"><strong data-count="${streak}">0</strong><span>连续天数</span></div>
+        <div class="rx-stat"><strong>${runway == null ? "—" : `<span data-count="${runway}">0</span><em>天</em>`}</strong><span>现金跑道</span></div>
+        <div class="rx-stat"><strong><span data-count="${rate}">0</span><em>%</em></strong><span>本周完成</span></div>
+      </div>`;
+    }
+
+    function tabsHtml() {
+      const on = state.view;
+      return `<nav class="rx-tabs">
+        <button type="button" data-rx-tab="today" class="${on === "today" ? "on" : ""}">今日</button>
+        <button type="button" data-rx-tab="week" class="${on === "week" ? "on" : ""}">周历</button>
+      </nav>`;
+    }
+
+    function itemHtml(t, dateIso) {
+      const badge = GRAPH_BADGE[t.graph_id] || "";
+      const kind = KIND_LABEL[t.kind] || t.kind || "";
+      /* 课程类：徽标 + kind + node_title 作主标题（node_id 退到摘要里） */
+      const mainTitle = t.node_title && badge ? `${kind} · ${t.node_title}` : t.title;
+      const expandable = !!(t.node_blurb || t.notes || t.practice_path);
+      const meta = [badge ? "" : kind, t.estimate_min ? `${t.estimate_min}min` : ""]
+        .filter(Boolean)
+        .join(" · ");
+      const drawer = expandable
+        ? `<div class="rx-drawer"><div class="rx-drawer-in">
+            <div class="rx-card-sum">
+              ${t.node_title ? `<div class="rx-sum-title">${esc(t.node_title)}${t.node_id ? ` <span class="rx-sum-path">${esc(t.node_id)}</span>` : ""}</div>` : ""}
+              ${t.node_blurb ? `<div>${esc(t.node_blurb)}</div>` : ""}
+              ${t.practice_path ? `<div class="rx-sum-path">练习 → ${esc(t.practice_path)}</div>` : ""}
+              ${t.notes ? `<div>${esc(t.notes)}</div>` : ""}
+              ${t.graph_id && t.node_id ? `<button type="button" class="rx-open-card" data-rx-node="${esc(t.node_id)}" data-rx-graph="${esc(t.graph_id)}">打开知识卡 →</button>` : ""}
+              ${t.ref_u ? `<button type="button" class="rx-open-card" data-rx-unit="${esc(t.ref_u)}">${esc(t.ref_label || "相关知识")} →</button>` : ""}
+            </div>
+          </div></div>`
+        : "";
+      /* 周历带 dateIso → 用 data-rx-todo-sel；今日页用 data-rx-todo */
+      const checkAttr = dateIso
+        ? `data-rx-todo-sel="${esc(t.id)}" data-date="${esc(dateIso)}"`
+        : `data-rx-todo="${esc(t.id)}"`;
+      const trackDot = dateIso
+        ? (() => {
+            const tr = TRACKS.find((x) => x.id === t.track);
+            return tr ? `<i class="rx-dot ${tr.cls}" style="margin-right:.35rem"></i>` : "";
+          })()
+        : "";
+      return `<li class="rx-item${t.done ? " done" : ""}${expandable ? " rx-x" : ""}">
+        <button type="button" class="rx-check" ${checkAttr} aria-label="完成">${t.done ? "✓" : ""}</button>
+        <div class="rx-main">
+          <div class="rx-line">
+            <span class="rx-title">${trackDot}${badge ? `<span class="rx-badge">${badge}</span>` : ""}${esc(mainTitle)}${t.milestone ? `<span class="rx-ms">${esc(t.milestone)}</span>` : ""}</span>
+            ${expandable ? `<i class="rx-chev">▾</i>` : ""}
+          </div>
+          ${drawer}
+        </div>
+        <span class="rx-meta">${esc(meta)}</span>
+      </li>`;
+    }
+
+    function trackHtml(track, todos) {
+      if (!todos.length) return "";
+      const done = todos.filter((t) => t.done).length;
+      const items = todos.map(itemHtml).join("");
+      return `<section class="rx-track ${track.cls}${done === todos.length ? " all-done" : ""}">
+        <header><i class="rx-dot"></i><h3>${track.zh}</h3><span class="rx-weight">${track.weight}</span><span class="rx-quota">${done} / ${todos.length}</span></header>
+        <ul class="rx-list">${items}</ul>
+      </section>`;
+    }
+
+    function mealHtml(meal, { openable } = { openable: true }) {
+      if (!meal || !meal.dish) return "";
+      const id = "meal";
+      const open = !!(state.eveningOpen && state.eveningOpen[id]);
+      const head = `${meal.icon || "🍽"} Week ${esc(meal.week || "")} · ${esc(meal.label || "")}`;
+      const body = `<div class="rx-meal-body">
+        <div class="rx-meal-dish"><strong>${esc(meal.dish)}</strong></div>
+        ${meal.veg ? `<div class="rx-meal-row"><span>蔬菜</span>${esc(meal.veg)}</div>` : ""}
+        ${meal.carb ? `<div class="rx-meal-row"><span>碳水</span>${esc(meal.carb)}</div>` : ""}
+        ${meal.how ? `<div class="rx-meal-how">${esc(meal.how)}</div>` : ""}
+        ${meal.buy ? `<div class="rx-meal-row"><span>采购</span>${esc(meal.buy)}</div>` : ""}
+        ${meal.video ? `<div class="rx-meal-row"><span>学</span>B站搜「${esc(meal.video)}」</div>` : ""}
+        ${meal.tip ? `<div class="rx-meal-tip">减脂：${esc(meal.tip)}</div>` : ""}
+        ${meal.next_hint ? `<div class="rx-meal-next">${esc(meal.next_hint)}</div>` : ""}
+      </div>`;
+      if (!openable) return `<section class="rx-meal">${head}<div class="rx-meal-dish">${esc(meal.dish)}</div>${body}</section>`;
+      return `<div class="rx-acc rx-meal-acc${open ? " open" : ""}" data-acc="${id}">
+        <button type="button" class="rx-acc-h">${head}<span class="rx-acc-chips"><span class="rx-chip filled">${esc((meal.dish || "").slice(0, 18))}${(meal.dish || "").length > 18 ? "…" : ""}</span></span><i class="rx-chev">▾</i></button>
+        <div class="rx-drawer"><div class="rx-drawer-in"><div>${body}</div></div></div>
+      </div>`;
+    }
+
+    function eveningHtml() {
+      const m = (state.day && state.day.metrics) || {};
+      const auto = (state.day && state.day.metrics_auto) || {};
+      const openSet = state.eveningOpen || {};
+      const moods = MOOD_FACES.map(
+        (f) =>
+          `<button type="button" class="rx-mood${m.mood === f.v ? " on" : ""}" data-mood="${f.v}" title="${f.label}" aria-label="${f.label}">${f.face}</button>`
+      ).join("");
+      const dietBtns = DIET_OPTS.map(
+        (o) =>
+          `<button type="button" class="rx-diet${m.diet_status === o.v ? " on" : ""}" data-diet="${o.v}">${o.label}</button>`
+      ).join("");
+      const dietNoteOpen = m.diet_status === "over" || m.diet_status === "out";
+      const chip = (filled, text) => `<span class="rx-chip${filled ? " filled" : ""}">${esc(text)}</span>`;
+      /* 收支：下拉选择（区分「未记录」与 0） */
+      const moneySel = (key, label) => {
+        const cur = m[key];
+        const optsHtml = [`<option value="">未记录</option>`]
+          .concat(
+            MONEY_STEPS.map(
+              (v) =>
+                `<option value="${v}"${cur === v ? " selected" : ""}>${v === 0 ? "0" : `~${v}`}</option>`
+            )
+          )
+          .join("");
+        return `<div class="rx-ev-row"><label>${label}</label>
+          <span class="rx-sel-wrap"><select data-money-sel="${key}">${optsHtml}</select><i class="rx-sel-arrow"></i></span>
+        </div>`;
+      };
+      const moneyChips =
+        (m.expense != null ? chip(true, `−${m.expense}`) : chip(false, "花费未填")) +
+        (m.income != null ? chip(true, `+${m.income}`) : chip(false, "收入未填"));
+      /* 指标：紧凑行列表 + 联动徽标 */
+      const mrows = METRIC_DEFS.map((d) => {
+        const v = m[d.key] || 0;
+        const a = auto[d.key] || 0;
+        return `<div class="rx-mrow${v ? "" : " zero"}">
+          <label>${d.label}</label>
+          ${a > 0 ? `<span class="rx-mauto">联动 +${a}${d.unit || ""}</span>` : ""}
+          <span class="rx-mctl">
+            <button type="button" data-metric="${d.key}" data-dir="-1">−</button>
+            <span class="rx-step-v">${v}${d.unit ? `<em>${d.unit}</em>` : ""}</span>
+            <button type="button" data-metric="${d.key}" data-dir="1">+</button>
+          </span>
+        </div>`;
+      }).join("");
+      const metricChips =
+        METRIC_DEFS.map((d) => {
+          const v = m[d.key] || 0;
+          return v ? chip(true, `${d.label} ${v}${d.unit || ""}`) : "";
+        })
+          .filter(Boolean)
+          .join("") || chip(false, "未填");
+      const lifeChips =
+        (m.wake ? chip(true, `${esc(m.wake)} 起`) : chip(false, "起床未填")) +
+        (state.day && state.day.tomorrow ? chip(true, "首事已填") : chip(false, "首事未填"));
+      /* 21:00 后且今天且心情未填 → 自动展开三段 + 标题高亮（用户手动开过/关过则尊重记录） */
+      const isToday = state.day && state.day.date === todayIso();
+      const due = !!(isToday && new Date().getHours() >= 21 && m.mood == null);
+      const touched = Object.keys(openSet).length > 0;
+      const accOpen = (id) => !!openSet[id] || (due && !touched);
+      const acc = (id, title, chips, inner) => `<div class="rx-acc${accOpen(id) ? " open" : ""}" data-acc="${id}">
+        <button type="button" class="rx-acc-h">${title}<span class="rx-acc-chips">${chips}</span><i class="rx-chev">▾</i></button>
+        <div class="rx-drawer"><div class="rx-drawer-in"><div>${inner}</div></div></div>
+      </div>`;
+      return `<section class="rx-evening${due ? " due" : ""}">
+        <h3>晚间结算 <span>21:50 提醒 · 约 30 秒</span></h3>
+        <div class="rx-ev-row"><label>心情</label><div class="rx-moods">${moods}</div><span class="rx-hint">连续 2 天偏低触发预警</span></div>
+        <div class="rx-ev-row"><label>饮食</label><div class="rx-diets">${dietBtns}</div></div>
+        ${dietNoteOpen ? `<div class="rx-ev-row"><label></label><input class="rx-chip-input rx-grow" id="rx-diet-note" placeholder="${m.diet_status === "over" ? "多吃了什么（可选）" : "吃了什么（可选）"}" value="${esc(m.diet_note || "")}"/></div>` : ""}
+        <div class="rx-ev-row"><label>一句话</label><input class="rx-chip-input rx-grow" id="rx-note" placeholder="今天最值得记住的一句" value="${esc(state.day.note || "")}"/><button type="button" class="rx-save" id="rx-save-note">保存</button><span class="rx-hint" id="rx-saved">${esc(state.savedHint)}</span></div>
+        ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
+        ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
+        ${acc("life", "作息与明日", lifeChips,
+          `<div class="rx-ev-row"><label>起床</label><input class="rx-chip-input" id="rx-wake" type="time" value="${esc(m.wake || "")}"/><span class="rx-hint">晚于 09:30 记预警</span></div>
+           <div class="rx-ev-row"><label>明日首事</label><input class="rx-chip-input rx-grow" id="rx-tomorrow" placeholder="明天第一件事做什么" value="${esc(state.day.tomorrow || "")}"/></div>`)}
+      </section>`;
+    }
+
+    function todayHtml() {
+      const d = state.day;
+      if (!d) return `<div class="empty">加载中…</div>`;
+      const byTrack = {};
+      (d.todos || []).forEach((t) => {
+        (byTrack[t.track] = byTrack[t.track] || []).push(t);
+      });
+      const tracksHtml = TRACKS.map((tr) => trackHtml(tr, byTrack[tr.id] || [])).join("");
+      const emptyPlan = d.in_plan
+        ? ""
+        : `<div class="rx-empty">这一天不在 90 天计划内。<br/>去周历看看，或先打两个投递电话。</div>`;
+      const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+      const backToday =
+        d.date !== todayIso()
+          ? `<button type="button" class="rx-day-nav rx-today-btn" data-day-today title="回到今天">今</button>`
+          : "";
+      const seal = d.all_done
+        ? `<div class="rx-seal-zone"><div class="rx-seal rx-seal-in">日新</div><div class="rx-seal-note">今日印已落 · 连续 ${(state.stats && state.stats.streak) || 1} 天</div></div>`
+        : `<div class="rx-seal-zone"><div class="rx-seal ghost">待落印</div><div class="rx-seal-note">今日清单全部完成时，落下「日新」印</div></div>`;
+      return `<div class="rx-page">
+        <header class="rx-hero">
+          <div class="rx-hero-top">
+            <h2>日新</h2>
+            <div class="rx-date">${backToday}<button type="button" class="rx-day-nav" data-day-nav="-1">‹</button>${esc(d.label_date)} · ${esc(d.label || "计划外")}<button type="button" class="rx-day-nav" data-day-nav="1">›</button></div>
+          </div>
+          ${statsStripHtml()}
+        </header>
+        ${tabsHtml()}
+        <div class="rx-progress"><div class="rx-bar"><i style="width:${pct}%"></i></div><span>今日 ${d.done} / ${d.total}</span></div>
+        ${emptyPlan}
+        <div class="rx-tracks">${tracksHtml}</div>
+        ${d.meal ? mealHtml(d.meal) : ""}
+        ${d.in_plan ? eveningHtml() : ""}
+        ${seal}
+      </div>`;
+    }
+
+    /* ---------------- 周历页 ---------------- */
+
+    function weekHtml() {
+      const w = state.week;
+      if (!w) return `<div class="empty">加载中…</div>`;
+      const st = state.stats || {};
+      const filter = state.weekTrackFilter;
+      const cells = (w.days || [])
+        .map((d) => {
+          const dt = parseISO(d.date);
+          const wd = WD_ZH[(dt.getDay() + 6) % 7];
+          const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+          const mood = (d.metrics || {}).mood;
+          const face = moodFace(mood);
+          const ddot = dietDot((d.metrics || {}).diet_status);
+          const tracksPresent = new Set((d.todos || []).map((t) => t.track).filter(Boolean));
+          const hasFilter = !filter || tracksPresent.has(filter);
+          const trackDots = TRACKS.map((tr) => {
+            const on = tracksPresent.has(tr.id);
+            return `<i class="rx-tdot ${tr.cls}${on ? " on" : ""}" title="${tr.zh}${on ? "" : "（无）"}"></i>`;
+          }).join("");
+          const cls = [
+            "rx-wcell",
+            d.date === w.today ? "is-today" : "",
+            d.date === state.weekSel ? "is-sel" : "",
+            d.all_done ? "is-full" : "",
+            filter && !hasFilter ? "is-dim" : "",
+            filter && hasFilter ? "is-hit" : "",
+          ].filter(Boolean).join(" ");
+          return `<button type="button" class="${cls}" data-week-day="${d.date}" title="单击选日 · 双击打开今日页">
+            <span class="rx-wcell-wd">周${wd}</span>
+            <strong>${dt.getDate()}</strong>
+            <span class="rx-wcell-q">${d.done}/${d.total}${face ? `<em class="rx-wcell-mood">${face}</em>` : ""}${ddot ? `<em class="rx-wcell-diet">${ddot}</em>` : ""}</span>
+            <span class="rx-wcell-tracks">${trackDots}</span>
+            <span class="rx-wcell-bar"><i style="width:${pct}%"></i></span>
+          </button>`;
+        })
+        .join("");
+      const filterBar = `<div class="rx-week-filter">
+        <button type="button" class="rx-wf${!filter ? " on" : ""}" data-week-filter="">全部</button>
+        ${TRACKS.map(
+          (tr) =>
+            `<button type="button" class="rx-wf ${tr.cls}${filter === tr.id ? " on" : ""}" data-week-filter="${tr.id}">${tr.zh}</button>`
+        ).join("")}
+      </div>`;
+      const sel = (w.days || []).find((d) => d.date === state.weekSel);
+      let detail = "";
+      if (sel) {
+        const rows = (sel.todos || []).map((t) => itemHtml(t, sel.date)).join("");
+        const goToday =
+          sel.date !== todayIso()
+            ? `<button type="button" class="rx-day-nav rx-today-btn" data-open-today="${esc(sel.date)}" title="在今日页打开这天">开</button>`
+            : "";
+        detail = `<section class="rx-track rx-week-detail${sel.all_done ? " all-done" : ""}">
+          <header>
+            <h3>${esc(sel.label_date)}</h3>
+            <span class="rx-weight">${esc(sel.label || "")}</span>
+            <span class="rx-quota">${sel.done} / ${sel.total}</span>
+            ${goToday}
+          </header>
+          <ul class="rx-list">${rows || `<li class="rx-item"><span class="rx-title rx-notes">这一天没有计划任务</span></li>`}</ul>
+          ${sel.meal ? mealHtml(sel.meal) : ""}
+        </section>`;
+      }
+      const m = st.metrics || {};
+      const net = (m.income || 0) - (m.expense || 0);
+      let dietOk = 0, dietOver = 0, dietOut = 0;
+      (w.days || []).forEach((d) => {
+        const s = (d.metrics || {}).diet_status;
+        if (s === "ok") dietOk += 1;
+        else if (s === "over") dietOver += 1;
+        else if (s === "out") dietOut += 1;
+      });
+      const dietLogged = dietOk + dietOver + dietOut;
+      const dietRate = dietLogged ? Math.round((dietOk / dietLogged) * 100) : null;
+      const summary = `<section class="rx-evening rx-week-sum">
+        <h3>本周汇总 <span>${esc(w.monday)} → ${esc(w.sunday)}</span></h3>
+        <div class="rx-sum">
+          <div><strong>${st.todos ? Math.round((st.todos.rate || 0) * 100) : 0}<em>%</em></strong><span>完成率</span></div>
+          <div><strong>${m.apply || 0}</strong><span>投递</span></div>
+          <div><strong>${m.outreach || 0}</strong><span>触达</span></div>
+          <div><strong>${m.interview || 0}</strong><span>面试</span></div>
+          <div><strong>${m.learn_min || 0}<em>min</em></strong><span>学习</span></div>
+          <div><strong>${m.speaking_min || 0}<em>min</em></strong><span>口语</span></div>
+          <div><strong>${m.fitness_min || 0}<em>min</em></strong><span>运动</span></div>
+          <div><strong>${net >= 0 ? "+" : ""}${net}</strong><span>收支净</span></div>
+          <div><strong>${(st.cash && st.cash.runway_days) ?? "—"}<em>天</em></strong><span>跑道</span></div>
+        </div>
+        <div class="rx-diet-sum">饮食 ✅${dietOk} · ⚠️${dietOver} · ❌${dietOut}${dietRate != null ? ` · 执行率 ${dietRate}%` : " · 未记录"}</div>
+        <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-review-draft">生成周复盘草稿</button><span class="rx-hint">${esc(state.draftPath)}</span></div>
+      </section>`;
+      return `<div class="rx-page rx-week-page">
+        <header class="rx-hero">
+          <div class="rx-hero-top">
+            <h2>周历</h2>
+            <div class="rx-date"><button type="button" class="rx-day-nav" data-week-nav="-7">‹</button>${esc(w.monday.slice(5))} – ${esc(w.sunday.slice(5))}<button type="button" class="rx-day-nav" data-week-nav="7">›</button></div>
+          </div>
+          ${statsStripHtml()}
+        </header>
+        ${tabsHtml()}
+        ${filterBar}
+        <div class="rx-week-strip">${cells}</div>
+        ${detail}
+        ${summary}
+      </div>`;
+    }
+
+    function renderHtml() {
+      return state.view === "week" ? weekHtml() : todayHtml();
+    }
+
+    /* ---------------- 交互 ---------------- */
+
+    function vibrate() {
+      try {
+        if (navigator.vibrate) navigator.vibrate(10);
+      } catch (_) {
+        /* ignore */
+      }
+    }
+
+    async function toggleTodo(ds, tid, done) {
+      vibrate();
+      await api(opts.base(), `/api/rixin/todo`, {
+        method: "POST",
+        body: JSON.stringify({ date: ds, todo_id: tid, done }),
+      });
+      if (state.view === "week") {
+        await Promise.all([loadWeek(state.anchor)]);
+      } else {
+        await loadDay(state.date);
+      }
+      opts.rerender();
+    }
+
+    async function saveMetrics(patch, withText) {
+      const body = { date: state.date, metrics: patch || {} };
+      if (withText) {
+        const note = document.getElementById("rx-note");
+        const tmr = document.getElementById("rx-tomorrow");
+        const dnote = document.getElementById("rx-diet-note");
+        body.note = note ? note.value : undefined;
+        body.tomorrow = tmr ? tmr.value : undefined;
+        if (dnote) body.metrics.diet_note = dnote.value;
+      }
+      const res = await api(opts.base(), `/api/rixin/log`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      if (state.day) {
+        state.day.metrics = (res.log && res.log.metrics) || state.day.metrics;
+        if (res.log && res.log.note != null) state.day.note = res.log.note;
+        if (res.log && res.log.tomorrow != null) state.day.tomorrow = res.log.tomorrow;
+      }
+      state.savedHint = `已保存 ${new Date().toTimeString().slice(0, 5)}`;
+    }
+
+    function bind(root) {
+      root.querySelectorAll("[data-rx-todo]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-rx-todo");
+          const nowDone = !btn.closest(".rx-item").classList.contains("done");
+          try {
+            await toggleTodo(state.date, id, nowDone);
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-rx-todo-sel]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-rx-todo-sel");
+          const ds = btn.getAttribute("data-date");
+          const nowDone = !btn.closest(".rx-item").classList.contains("done");
+          try {
+            await toggleTodo(ds, id, nowDone);
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-rx-node]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const nid = btn.getAttribute("data-rx-node");
+          const gid = btn.getAttribute("data-rx-graph");
+          if (opts.openGraphNode && nid) opts.openGraphNode(gid, nid);
+        });
+      });
+      root.querySelectorAll("[data-rx-unit]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const uid = btn.getAttribute("data-rx-unit");
+          if (opts.openUnit && uid) opts.openUnit(uid);
+        });
+      });
+      root.querySelectorAll("[data-day-today]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await loadDay(todayIso());
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-rx-tab]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const v = btn.getAttribute("data-rx-tab");
+          if (v === "week") {
+            state.view = "week";
+            await loadWeek(state.anchor);
+          } else {
+            state.view = "today";
+            await loadDay(state.date);
+          }
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-day-nav]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const n = Number(btn.getAttribute("data-day-nav"));
+          await loadDay(addDays(state.date, n));
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-week-nav]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const n = Number(btn.getAttribute("data-week-nav"));
+          await loadWeek(addDays(state.anchor, n));
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-week-day]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.weekSel = btn.getAttribute("data-week-day");
+          opts.rerender();
+        });
+        btn.addEventListener("dblclick", async () => {
+          const ds = btn.getAttribute("data-week-day");
+          state.view = "today";
+          await loadDay(ds);
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-week-filter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const v = btn.getAttribute("data-week-filter") || "";
+          state.weekTrackFilter = v || null;
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-open-today]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const ds = btn.getAttribute("data-open-today");
+          state.view = "today";
+          await loadDay(ds);
+          opts.rerender();
+        });
+      });
+      root.querySelectorAll("[data-mood]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const v = Number(btn.getAttribute("data-mood"));
+          root.querySelectorAll("[data-mood]").forEach((b) => b.classList.toggle("on", b === btn));
+          try {
+            await saveMetrics({ mood: v });
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-diet]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const v = btn.getAttribute("data-diet");
+          try {
+            await saveMetrics({ diet_status: v });
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      const dietNote = root.querySelector("#rx-diet-note");
+      if (dietNote) {
+        dietNote.addEventListener("change", async () => {
+          try {
+            await saveMetrics({ diet_note: dietNote.value });
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      /* TODO 摘要抽屉：点标题行展开，同轨手风琴互斥 */
+      root.querySelectorAll(".rx-item.rx-x .rx-line").forEach((line) => {
+        line.addEventListener("click", (e) => {
+          if (e.target.closest("[data-rx-node],[data-rx-unit]")) return; // 抽屉内按钮不触发展收
+          const li = line.closest(".rx-item");
+          const track = li.closest(".rx-track");
+          if (track) {
+            track.querySelectorAll(".rx-item.open").forEach((o) => {
+              if (o !== li) o.classList.remove("open");
+            });
+          }
+          li.classList.toggle("open");
+        });
+      });
+      /* 晚间三段手风琴：状态记 localStorage */
+      root.querySelectorAll(".rx-acc-h").forEach((h) => {
+        h.addEventListener("click", () => {
+          const acc = h.closest(".rx-acc");
+          acc.classList.toggle("open");
+          const id = acc.getAttribute("data-acc");
+          if (id) {
+            state.eveningOpen[id] = acc.classList.contains("open");
+            try {
+              localStorage.setItem(EVENING_OPEN_KEY, JSON.stringify(state.eveningOpen));
+            } catch (_) {
+              /* ignore */
+            }
+          }
+        });
+      });
+      /* 收支下拉 */
+      root.querySelectorAll("[data-money-sel]").forEach((sel) => {
+        sel.addEventListener("change", async () => {
+          const key = sel.getAttribute("data-money-sel");
+          if (sel.value === "") return; // 「未记录」不覆盖已填值
+          try {
+            await saveMetrics({ [key]: Number(sel.value) });
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      /* 统计数字 count-up */
+      const reduceMotion =
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      root.querySelectorAll("[data-count]").forEach((el) => {
+        const target = Number(el.getAttribute("data-count"));
+        if (!target || target <= 0 || reduceMotion) {
+          el.textContent = String(target || 0);
+          return;
+        }
+        const t0 = performance.now();
+        const tick = (t) => {
+          const p = Math.min(1, (t - t0) / 600);
+          el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      root.querySelectorAll("[data-metric]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const key = btn.getAttribute("data-metric");
+          const dir = Number(btn.getAttribute("data-dir"));
+          const def = METRIC_DEFS.find((d) => d.key === key);
+          const cur = (state.day.metrics || {})[key] || 0;
+          const next = Math.max(0, cur + dir * (def ? def.step : 1));
+          try {
+            await saveMetrics({ [key]: next });
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      const wake = root.querySelector("#rx-wake");
+      if (wake) {
+        wake.addEventListener("change", async () => {
+          try {
+            await saveMetrics({ wake: wake.value });
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const saveNote = root.querySelector("#rx-save-note");
+      if (saveNote) {
+        saveNote.addEventListener("click", async () => {
+          try {
+            await saveMetrics({}, true);
+            const hint = root.querySelector("#rx-saved");
+            if (hint) hint.textContent = state.savedHint;
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const draft = root.querySelector("#rx-review-draft");
+      if (draft) {
+        draft.addEventListener("click", async () => {
+          try {
+            const res = await api(opts.base(), `/api/rixin/review-draft`, {
+              method: "POST",
+              body: JSON.stringify({ anchor: state.anchor }),
+            });
+            state.draftPath = `已写草稿：${res.path}`;
+            opts.rerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+    }
+
+    function onKey(e) {
+      const tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (state.view === "today" && state.date) {
+        if (e.key === "ArrowLeft") {
+          loadDay(addDays(state.date, -1)).then(() => opts.rerender());
+        } else if (e.key === "ArrowRight") {
+          loadDay(addDays(state.date, 1)).then(() => opts.rerender());
+        }
+      } else if (state.view === "week" && state.anchor) {
+        if (e.key === "[") {
+          loadWeek(addDays(state.anchor, -7)).then(() => opts.rerender());
+        } else if (e.key === "]") {
+          loadWeek(addDays(state.anchor, 7)).then(() => opts.rerender());
+        }
+      }
+    }
+
+    return {
+      state,
+      renderHtml,
+      bind,
+      onKey,
+      async enterToday() {
+        state.view = "today";
+        await loadDay(state.date || undefined);
+      },
+      async enterWeek() {
+        state.view = "week";
+        await loadWeek(state.anchor || undefined);
+      },
+    };
+  }
+
+  window.ChironRixin = { createController };
+})();
