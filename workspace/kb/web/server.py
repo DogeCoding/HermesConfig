@@ -409,14 +409,17 @@ INDEX_HTML = """<!doctype html>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-  <meta name="apple-mobile-web-app-title" content="日新"/>
+  <meta name="apple-mobile-web-app-title" content="Chiron"/>
+  <meta name="application-name" content="Chiron"/>
   <meta name="theme-color" content="#141810"/>
-  <link rel="apple-touch-icon" href="__BASE__/static/icon-180.png"/>
+  <link rel="manifest" href="__BASE__/static/manifest.webmanifest"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="__BASE__/static/icon-192.png"/>
+  <link rel="apple-touch-icon" href="__BASE__/static/icon-180.png?v=c1"/>
   <title>Chiron</title>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
-  <link rel="stylesheet" href="__BASE__/static/app.css?v=m4"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m7"/>
+  <link rel="stylesheet" href="__BASE__/static/app.css?v=m8"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m11"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -514,7 +517,7 @@ INDEX_HTML = """<!doctype html>
     <div class="main-col">
       <div class="main-toolbar">
         <div class="expand-rail">
-          <button type="button" class="icon-btn" id="btn-expand" title="展开侧栏" aria-label="展开侧栏">»</button>
+          <button type="button" class="icon-btn menu-btn" id="btn-expand" title="打开菜单" aria-label="打开菜单">☰</button>
           <span class="hint">侧栏已收起 · 按 [ 切换</span>
         </div>
         <nav class="crumb" id="crumb"></nav>
@@ -527,8 +530,8 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m7"></script>
-  <script src="__BASE__/static/rixin.js?v=m7"></script>
-  <script src="__BASE__/static/app.js?v=m4"></script>
+  <script src="__BASE__/static/rixin.js?v=m10"></script>
+  <script src="__BASE__/static/app.js?v=m8"></script>
 </body>
 </html>
 """
@@ -953,10 +956,16 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "image/jpeg"
         elif path.suffix == ".webp":
             ctype = "image/webp"
+        elif path.suffix == ".webmanifest" or path.name.endswith(".webmanifest"):
+            ctype = "application/manifest+json; charset=utf-8"
         elif path.suffix == ".txt" or path.suffix == ".md":
             ctype = "text/plain; charset=utf-8"
-        # 静态短缓存：中继省流量；改 UI 后手机硬刷新或等 2 分钟内生效
-        self._bytes(path.read_bytes(), ctype, cache="public, max-age=120")
+        # CSS/JS：短缓存 + 必须再验证，避免 PWA 桌面快捷长时间卡旧壳
+        if path.suffix in (".css", ".js", ".webmanifest"):
+            cache = "no-cache"
+        else:
+            cache = "public, max-age=120"
+        self._bytes(path.read_bytes(), ctype, cache=cache)
 
 
 def main() -> None:

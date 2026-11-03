@@ -815,20 +815,47 @@
 * { box-sizing: border-box; }
 html {
   color-scheme: var(--color-scheme);
+  height: 100%;
+  height: 100dvh;
+  /* 兜底底色：PWA Home 条 / 安全区不要露出纯黑 */
+  background-color: var(--bg);
 }
 body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
   overflow: hidden;
-}
-body {
   font-family: var(--font-ui);
-  background:
+  background-color: var(--bg);
+  background-image:
     radial-gradient(1200px 600px at 10% -10%, var(--glow-a), transparent 55%),
     radial-gradient(900px 500px at 100% 0%, var(--glow-b), transparent 50%),
     linear-gradient(180deg, var(--bg-deep) 0%, var(--bg) 40%, var(--bg-mid) 100%);
+  background-repeat: no-repeat;
+  background-size: cover;
   color: var(--ink);
   line-height: 1.5;
+}
+/* 固定吃住顶/底安全区颜色（独立窗口系统条底下不再露黑） */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: var(--bg);
+}
+body::before {
+  top: 0;
+  height: env(safe-area-inset-top, 0px);
+}
+body::after {
+  bottom: 0;
+  height: max(env(safe-area-inset-bottom, 0px), 0px);
 }
 
 a { color: var(--accent); text-decoration: none; }
@@ -850,6 +877,16 @@ button { font: inherit; cursor: pointer; }
   width: 100%;
   overflow: hidden;
   transition: grid-template-columns 0.22s ease;
+  background-color: var(--bg);
+  /* 仅顶/左右避开系统 UI；底边由 #main 一处吃 safe-area，避免叠出黑条 */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.main-col,
+#main {
+  background-color: transparent;
 }
 .shell.collapsed {
   grid-template-columns: 0 minmax(0, 1fr);
@@ -1194,6 +1231,34 @@ button { font: inherit; cursor: pointer; }
 .expand-rail .hint {
   color: var(--ink-faint);
   font-size: 0.8rem;
+}
+/* 收起态：显眼汉堡，独立窗口/触控壳更好找 */
+.menu-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elev, var(--surface-muted, transparent));
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.menu-btn:hover,
+.menu-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+.shell.touch-ui .menu-btn {
+  width: 2.65rem;
+  height: 2.65rem;
+  font-size: 1.35rem;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 
 #main {
@@ -2118,12 +2183,16 @@ button { font: inherit; cursor: pointer; }
   }
   .sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
+    top: env(safe-area-inset-top, 0px);
+    right: auto;
+    bottom: 0;
+    left: 0;
     width: min(var(--sidebar-w), 88vw);
     z-index: 40;
     transform: translateX(0);
     transition: transform 0.22s ease;
     box-shadow: var(--shadow);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .shell.collapsed .sidebar {
     transform: translateX(-105%);
@@ -2136,19 +2205,25 @@ button { font: inherit; cursor: pointer; }
   .backdrop.is-open {
     display: block;
   }
-  /* 手机：左右留白 + 滚动条不压内容；键盘快捷提示隐藏 */
   .main-col {
-    padding: 0.85rem max(1rem, env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    padding: 0.65rem 1rem 0.5rem;
   }
   #main {
     padding-right: 0.35rem;
-    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+    /* 底安全区只在这里加一次 */
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     scrollbar-width: none; /* Firefox：隐藏滚动条，避免挡 chevron */
     -ms-overflow-style: none;
   }
   #main::-webkit-scrollbar { width: 0; height: 0; }
   .expand-rail .hint { display: none; } /* 「按 [ 切换」桌面专用 */
   .expand-rail { gap: 0.35rem; }
+  .menu-btn {
+    width: 2.65rem;
+    height: 2.65rem;
+    font-size: 1.35rem;
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  }
   .main-toolbar .crumb { font-size: 0.82rem; }
   .river-item { grid-template-columns: 1fr; gap: 0.25rem; }
 }
@@ -2162,12 +2237,16 @@ button { font: inherit; cursor: pointer; }
 }
 .shell.touch-ui .sidebar {
   position: fixed;
-  inset: 0 auto 0 0;
+  top: env(safe-area-inset-top, 0px);
+  right: auto;
+  bottom: 0;
+  left: 0;
   width: min(var(--sidebar-w), 88vw);
   z-index: 40;
   transform: translateX(0);
   transition: transform 0.22s ease;
   box-shadow: var(--shadow);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .shell.touch-ui.collapsed .sidebar {
   transform: translateX(-105%);
@@ -2181,19 +2260,32 @@ button { font: inherit; cursor: pointer; }
   display: block;
 }
 .shell.touch-ui .main-col {
-  padding: 0.85rem max(1rem, env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: 0.65rem 1rem 0.5rem;
 }
 .shell.touch-ui #main {
   padding-right: 0.35rem;
-  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 .shell.touch-ui #main::-webkit-scrollbar { width: 0; height: 0; }
 .shell.touch-ui .expand-rail .hint { display: none; }
 .shell.touch-ui .expand-rail { gap: 0.35rem; }
+.shell.touch-ui .menu-btn {
+  width: 2.65rem;
+  height: 2.65rem;
+  font-size: 1.35rem;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
 .shell.touch-ui .main-toolbar .crumb { font-size: 0.82rem; }
 .shell.touch-ui .river-item { grid-template-columns: 1fr; gap: 0.25rem; }
+
+/* 独立 App：仅当系统未回报 top inset 时再垫一点 */
+@media (display-mode: standalone) {
+  .shell {
+    padding-top: max(env(safe-area-inset-top, 0px), 20px);
+  }
+}
 
 /* —— Interview practice (quiz) —— */
 .side-hint {

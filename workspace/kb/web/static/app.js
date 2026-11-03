@@ -14,6 +14,11 @@
       window.matchMedia("(hover: none) and (pointer: coarse)").matches;
     const touch = (navigator.maxTouchPoints || 0) > 1;
     const shortSide = Math.min(screen.width || 0, screen.height || 0);
+    // 手机「添加到桌面」独立窗口：短边触控仍走抽屉；宽屏 Mac 安装窗保持桌面栅格
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+    if (standalone && (coarse || touch) && shortSide > 0 && shortSide <= 920) return true;
     return (coarse || touch) && shortSide > 0 && shortSide <= 920;
   }
   /** 手机：进功能页后收起侧栏，露出主区；桌面：侧栏收起时再展开 */
@@ -90,6 +95,21 @@
     document.documentElement.dataset.theme = t;
     try {
       localStorage.setItem(LS_THEME, t);
+    } catch (_) {
+      /* ignore */
+    }
+    // PWA 系统栏 / Home 指示条跟主题底色一致，避免底下一条纯黑
+    try {
+      const bg =
+        getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
+        "#141810";
+      let meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", bg);
     } catch (_) {
       /* ignore */
     }
