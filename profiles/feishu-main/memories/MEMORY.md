@@ -33,6 +33,7 @@
 
 ## 飞书行为与体验
 
+- **Radar 菜单（OC-18）**：与 Radar 同 App；主人说「菜单/二维码/FTA状态/推送日报」→ `bash ~/CursorWorkspace/radar/scripts/feishu_bot_cmd.sh …`（见 SOUL「Radar 功能菜单」）。勿给 Radar 另开飞书长连接。
 - **`/new`**：群内需 **@机器人** 发 `/new`；成功后 session key 可能不变，但内部 `sessionId`/transcript 已换，**模型上下文已清空**。仪表盘里仍可能翻到归档前的旧消息，**不等于**仍整段送入模型。
 - **很久不回**：常见是一轮里 **模型 + 多工具** 耗时长，不一定是卡死；结合上文 **gateway 日志** 与 `docker stats` 判断。
 - **无内置进度条**；飞书侧多为「正在输入」类提示（以当前渠道配置为准）。

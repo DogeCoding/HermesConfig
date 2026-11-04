@@ -25,8 +25,56 @@ METRIC_FIELDS = [
     "game_min", "drama_min",
     "income", "expense",
 ]
-METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet 单独处理
+METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet/收支类别 单独处理
 DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
+# 日收支类别（一天一笔；非常用走 note）
+EXPENSE_CATS = {"food", "transit", "housing", "daily", "betel_smoke", "other_out"}
+INCOME_CATS = {"job", "gig", "benefit", "other_in"}
+EXPENSE_CAT_ZH = {
+    "food": "餐饮", "transit": "交通", "housing": "住房",
+    "daily": "日用", "betel_smoke": "槟榔烟", "other_out": "其他",
+}
+INCOME_CAT_ZH = {
+    "job": "工资", "gig": "兼职", "benefit": "补助提取", "other_in": "其他",
+}
+
+
+def normalize_expenses(metrics: dict | None) -> list[dict]:
+    """统一为 [{amount, cat, note}, ...]；兼容旧版单笔 expense/_cat/_note。"""
+    m = metrics or {}
+    raw = m.get("expenses")
+    out: list[dict] = []
+    if isinstance(raw, list) and raw:
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            try:
+                amt = max(0, int(item.get("amount") or 0))
+            except (TypeError, ValueError):
+                amt = 0
+            cat = str(item.get("cat") or "")
+            if cat and cat not in EXPENSE_CATS:
+                cat = "other_out"
+            note = str(item.get("note") or "")[:80]
+            # 保留空行作「加一笔」草稿；合计仍只加 amount
+            out.append({"amount": amt, "cat": cat, "note": note})
+        return out
+    if m.get("expense") is not None or m.get("expense_cat") or m.get("expense_note"):
+        try:
+            amt = max(0, int(m.get("expense") or 0))
+        except (TypeError, ValueError):
+            amt = 0
+        cat = str(m.get("expense_cat") or "")
+        if cat and cat not in EXPENSE_CATS:
+            cat = "other_out"
+        note = str(m.get("expense_note") or "")[:80]
+        if amt or cat or note:
+            return [{"amount": amt, "cat": cat, "note": note}]
+    return []
+
+
+def expense_sum(metrics: dict | None) -> int:
+    return sum(int(x.get("amount") or 0) for x in normalize_expenses(metrics))
 # 娱乐文字字段（落在 log 顶层 leisure，非 metrics）
 LEISURE_KEYS = ("drama_title", "drama_note", "game_title")
 MEAL_KEYS = (
@@ -161,6 +209,30 @@ def save_metrics(chiron: Path, ds: str, metrics: dict, note: str | None) -> dict
             cur.pop("diet_status", None)
     if "diet_note" in metrics:
         cur["diet_note"] = str(metrics["diet_note"] or "")[:200]
+    if "expenses" in metrics:
+        cleaned = normalize_expenses({"expenses": metrics.get("expenses")})
+        cur["expenses"] = cleaned
+        cur["expense"] = sum(int(x["amount"]) for x in cleaned)
+        cur.pop("expense_cat", None)
+        cur.pop("expense_note", None)
+    elif "expense" in metrics and "expenses" not in metrics:
+        # 仅改总额且无明细时：若已有多笔则重算总额，否则写兼容单笔
+        try:
+            amt = max(0, int(metrics["expense"]))
+        except (TypeError, ValueError):
+            amt = 0
+        if cur.get("expenses"):
+            cur["expense"] = expense_sum(cur)
+        else:
+            cur["expense"] = amt
+    if "income_cat" in metrics:
+        v = str(metrics["income_cat"] or "")
+        if v in INCOME_CATS:
+            cur["income_cat"] = v
+        elif v == "":
+            cur.pop("income_cat", None)
+    if "income_note" in metrics:
+        cur["income_note"] = str(metrics["income_note"] or "")[:80]
     if note is not None:
         log["note"] = str(note)[:800]
     if "note_milestone" in metrics:
@@ -316,7 +388,7 @@ def cash_now(chiron: Path) -> tuple[int, int]:
                 m = (json.loads(p.read_text(encoding="utf-8")).get("metrics") or {})
             except json.JSONDecodeError:
                 continue
-            net += int(m.get("income") or 0) - int(m.get("expense") or 0)
+            net += int(m.get("income") or 0) - expense_sum(m)
     return base + net, burn
 
 
@@ -393,7 +465,10 @@ def stats_range(chiron: Path, start: date, end: date) -> dict:
             days_logged += 1
         for k in METRIC_FIELDS:
             try:
-                metrics_sum[k] += int(m.get(k) or 0)
+                if k == "expense":
+                    metrics_sum[k] += expense_sum(m)
+                else:
+                    metrics_sum[k] += int(m.get(k) or 0)
             except (TypeError, ValueError):
                 continue
         mood = m.get("mood")
@@ -570,7 +645,57 @@ def write_review_draft(chiron: Path, anchor: date | None = None) -> dict:
     if diet_notes:
         lines.append("- 偏离记录：")
         lines.extend(diet_notes)
+
+    # —— 花费复盘（多笔明细汇总）——
+    by_cat: dict[str, int] = {}
+    exp_lines: list[str] = []
+    week_exp = 0
+    week_inc = 0
+    betel = 0
+    for n in range(7):
+        ds = (monday + timedelta(days=n)).isoformat()
+        dm = load_log(chiron, ds).get("metrics") or {}
+        week_inc += int(dm.get("income") or 0)
+        for item in normalize_expenses(dm):
+            amt = int(item.get("amount") or 0)
+            cat = str(item.get("cat") or "other_out") or "other_out"
+            week_exp += amt
+            by_cat[cat] = by_cat.get(cat, 0) + amt
+            if cat == "betel_smoke":
+                betel += amt
+            zh = EXPENSE_CAT_ZH.get(cat, cat)
+            note = (item.get("note") or "").strip()
+            bit = f"{zh} −{amt}" + (f"（{note}）" if note else "")
+            exp_lines.append(f"- {ds}：{bit}")
     lines += [
+        "",
+        "## 花费复盘",
+        "",
+        f"- 本周合计：花费 −{week_exp} · 收入 +{week_inc} · 净 "
+        f"{'+' if week_inc - week_exp >= 0 else ''}{week_inc - week_exp}",
+    ]
+    if by_cat:
+        parts = [
+            f"{EXPENSE_CAT_ZH.get(k, k)} {v}"
+            for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])
+        ]
+        lines.append("- 分类：" + " · ".join(parts))
+    else:
+        lines.append("- 分类：（本周未记花费明细）")
+    if betel:
+        lines.append(f"- ⚠️ 槟榔烟 −{betel}——要不要给下周设上限？")
+    if week_exp and st["cash"].get("monthly_burn"):
+        burn = int(st["cash"]["monthly_burn"] or 0)
+        if burn > 0:
+            pace = round(week_exp * 30 / 7)
+            lines.append(f"- 节奏：本周花费外推月约 {pace}（对照月 burn {burn}）")
+    if exp_lines:
+        lines.append("- 明细：")
+        lines.extend(exp_lines[:21])
+        if len(exp_lines) > 21:
+            lines.append(f"- …另有 {len(exp_lines) - 21} 笔")
+    lines += [
+        "- 自评：哪一类最能砍？住房/餐饮是否在跑道内？",
         "",
         "## 日记摘录",
         "",

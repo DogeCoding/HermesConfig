@@ -10,7 +10,7 @@
   const KIND_LABEL = {
     errand: "办事", doc: "文档", apply: "投递", outreach: "触达",
     read: "读卡", code: "编码", interview: "面试", review: "复盘",
-    fitness: "运动", speaking: "口语", course: "课程",
+    fitness: "运动", speaking: "口语", course: "课程", watch: "观赛",
   };
   const GRAPH_BADGE = { agent: "Agent", "client-flutter": "Flutter" };
   const EVENING_OPEN_KEY = "rixin.eveningOpen";
@@ -25,7 +25,132 @@
     { key: "drama_min", label: "看剧", step: 15, unit: "min" },
     { key: "game_min", label: "游戏", step: 15, unit: "min" },
   ];
-  const MONEY_STEPS = [0, 50, 100, 200, 500];
+  /* 收支常用类；非常用写备注。花费可多笔自由金额，汇总进 metrics.expense */
+  const EXPENSE_CATS = [
+    { id: "food", zh: "餐饮" },
+    { id: "transit", zh: "交通" },
+    { id: "housing", zh: "住房" },
+    { id: "daily", zh: "日用" },
+    { id: "betel_smoke", zh: "槟榔烟" },
+    { id: "other_out", zh: "其他" },
+  ];
+  const INCOME_CATS = [
+    { id: "job", zh: "工资" },
+    { id: "gig", zh: "兼职" },
+    { id: "benefit", zh: "补助提取" },
+    { id: "other_in", zh: "其他" },
+  ];
+  const EXPENSE_CAT_ZH = Object.fromEntries(EXPENSE_CATS.map((c) => [c.id, c.zh]));
+  const INCOME_CAT_ZH = Object.fromEntries(INCOME_CATS.map((c) => [c.id, c.zh]));
+  function expenseLinesFromMetrics(m) {
+    const raw = (m && m.expenses) || null;
+    if (Array.isArray(raw) && raw.length) {
+      return raw.map((x) => ({
+        amount: Math.max(0, Number(x.amount) || 0),
+        cat: x.cat || "",
+        note: x.note || "",
+      }));
+    }
+    if (m && (m.expense != null || m.expense_cat || m.expense_note)) {
+      return [
+        {
+          amount: Math.max(0, Number(m.expense) || 0),
+          cat: m.expense_cat || "",
+          note: m.expense_note || "",
+        },
+      ];
+    }
+    return [];
+  }
+
+  function expenseCatOptionsHtml(selected) {
+    return [`<option value="">类别</option>`]
+      .concat(
+        EXPENSE_CATS.map(
+          (c) =>
+            `<option value="${c.id}"${selected === c.id ? " selected" : ""}>${c.zh}</option>`
+        )
+      )
+      .join("");
+  }
+
+  function expenseRowsHtml(lines) {
+    if (!lines.length) {
+      return `<p class="rx-hint">还没有花费，点下方加一笔</p>`;
+    }
+    return lines
+      .map(
+        (row, i) => `<div class="rx-exp-row" data-exp-row="${i}">
+          <input class="rx-chip-input rx-exp-amt" data-exp-amt type="number" min="0" step="1" inputmode="numeric" placeholder="金额" value="${row.amount || ""}"/>
+          <span class="rx-sel-wrap"><select data-exp-cat>${expenseCatOptionsHtml(row.cat)}</select><i class="rx-sel-arrow"></i></span>
+          <input class="rx-chip-input rx-grow" data-exp-note maxlength="80" placeholder="备注" value="${esc(row.note || "")}"/>
+          <button type="button" class="rx-exp-del" data-exp-del title="删除">×</button>
+        </div>`
+      )
+      .join("");
+  }
+
+  function moneyChipsHtml(m) {
+    const chip = (filled, text) =>
+      `<span class="rx-chip${filled ? " filled" : ""}">${esc(text)}</span>`;
+    const expLines = expenseLinesFromMetrics(m);
+    const expTotal = expLines.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const expChip =
+      expTotal > 0 || expLines.length
+        ? chip(
+            true,
+            expLines.length > 1
+              ? `−${expTotal}·${expLines.length}笔`
+              : `−${expTotal}${
+                  expLines[0] && expLines[0].cat
+                    ? "·" + (EXPENSE_CAT_ZH[expLines[0].cat] || "")
+                    : ""
+                }`
+          )
+        : chip(false, "花费未填");
+    const incChip =
+      m.income != null
+        ? chip(
+            true,
+            m.income_cat
+              ? `+${m.income}·${INCOME_CAT_ZH[m.income_cat] || ""}`
+              : `+${m.income}`
+          )
+        : chip(false, "收入未填");
+    return expChip + incChip;
+  }
+
+  function moneyPanelInnerHtml(m) {
+    const expLines = expenseLinesFromMetrics(m);
+    const expTotal = expLines.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const expenseBlock = `<div class="rx-money-block" data-money-expense>
+          <div class="rx-money-head"><span>花费</span><strong>合计 −${expTotal}</strong></div>
+          <div class="rx-exp-list">${expenseRowsHtml(expLines)}</div>
+          <div class="rx-ev-row"><label></label><button type="button" class="rx-save" data-exp-add>＋ 加一笔</button></div>
+        </div>`;
+    const curAmt = m.income;
+    const curCat = m.income_cat || "";
+    const curNote = m.income_note || "";
+    const iCatOpts = [`<option value="">类别</option>`]
+      .concat(
+        INCOME_CATS.map(
+          (c) =>
+            `<option value="${c.id}"${curCat === c.id ? " selected" : ""}>${c.zh}</option>`
+        )
+      )
+      .join("");
+    const incomeBlock = `<div class="rx-money-block" data-money-income>
+          <div class="rx-money-head"><span>收入</span>${curAmt != null ? `<strong>+${curAmt}</strong>` : "<strong></strong>"}</div>
+          <div class="rx-ev-row"><label>金额</label>
+            <input class="rx-chip-input" data-income-amt type="number" min="0" step="1" inputmode="numeric" placeholder="输入数字" value="${curAmt != null ? curAmt : ""}"/>
+            <span class="rx-sel-wrap"><select data-money-cat="income">${iCatOpts}</select><i class="rx-sel-arrow"></i></span>
+          </div>
+          <div class="rx-ev-row"><label></label>
+            <input class="rx-chip-input rx-grow" data-money-note="income" maxlength="80" placeholder="备注（失业金/公积金等）" value="${esc(curNote)}"/>
+          </div>
+        </div>`;
+    return expenseBlock + incomeBlock;
+  }
   const WD_ZH = ["一", "二", "三", "四", "五", "六", "日"];
   /* 心情表情：底层仍存 1–5，与已有 log / 预警逻辑兼容 */
   const MOOD_FACES = [
@@ -214,7 +339,8 @@
     function trackHtml(track, todos) {
       if (!todos.length) return "";
       const done = todos.filter((t) => t.done).length;
-      const items = todos.map(itemHtml).join("");
+      /* 必须包一层：map(fn) 会把 index 当第 2 参，truthy 后误渲轨道色点 */
+      const items = todos.map((t) => itemHtml(t)).join("");
       return `<section class="rx-track ${track.cls}${done === todos.length ? " all-done" : ""}">
         <header><i class="rx-dot"></i><h3>${track.zh}</h3><span class="rx-weight">${track.weight}</span><span class="rx-quota">${done} / ${todos.length}</span></header>
         <ul class="rx-list">${items}</ul>
@@ -275,23 +401,8 @@
       ).join("");
       const dietNoteOpen = m.diet_status === "over" || m.diet_status === "out";
       const chip = (filled, text) => `<span class="rx-chip${filled ? " filled" : ""}">${esc(text)}</span>`;
-      const moneySel = (key, label) => {
-        const cur = m[key];
-        const optsHtml = [`<option value="">未记录</option>`]
-          .concat(
-            MONEY_STEPS.map(
-              (v) =>
-                `<option value="${v}"${cur === v ? " selected" : ""}>${v === 0 ? "0" : `~${v}`}</option>`
-            )
-          )
-          .join("");
-        return `<div class="rx-ev-row"><label>${label}</label>
-          <span class="rx-sel-wrap"><select data-money-sel="${key}">${optsHtml}</select><i class="rx-sel-arrow"></i></span>
-        </div>`;
-      };
-      const moneyChips =
-        (m.expense != null ? chip(true, `−${m.expense}`) : chip(false, "花费未填")) +
-        (m.income != null ? chip(true, `+${m.income}`) : chip(false, "收入未填"));
+      const moneyChips = moneyChipsHtml(m);
+      const moneyInner = moneyPanelInnerHtml(m);
       const mrows = METRIC_DEFS.map((d) => {
         const v = m[d.key] || 0;
         const a = auto[d.key] || 0;
@@ -369,7 +480,7 @@
                     : `<figure class="rx-media-vid">🎬 ${esc(mm.caption || mm.id)}</figure>`
                 ).join("") || "<p class='rx-hint'>还没有附件</p>"}</div>
                  <div class="rx-ev-row"><label>添加</label><input type="file" id="rx-media-file" accept="image/*,video/*"/><button type="button" class="rx-save" id="rx-media-up">上传</button></div>`)}
-              ${acc("money", "收支", moneyChips, moneySel("expense", "花费") + moneySel("income", "收入"))}
+              ${acc("money", "收支", moneyChips, moneyInner)}
               ${acc("metrics", "今日指标", metricChips, `<div class="rx-mlist">${mrows}</div>`)}
               ${acc("life", "起床 · 明天第一件事", lifeChips,
                 `<div class="rx-ev-row"><label>起床</label><input class="rx-chip-input" id="rx-wake" type="time" value="${esc(m.wake || "")}"/></div>
@@ -539,6 +650,7 @@
           <div><strong>${(st.cash && st.cash.runway_days) ?? "—"}<em>天</em></strong><span>跑道</span></div>
         </div>
         <div class="rx-diet-sum">饮食 ✅${dietOk} · ⚠️${dietOver} · ❌${dietOut}${dietRate != null ? ` · 执行率 ${dietRate}%` : " · 未记录"}</div>
+        <div class="rx-money-week">花费 −${m.expense || 0} · 收入 +${m.income || 0} · 净 ${net >= 0 ? "+" : ""}${net}（明细见复盘草稿）</div>
         <div class="rx-play-sum" id="rx-play-sum">牌局加载中…</div>
         <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-review-draft">生成周复盘草稿</button><span class="rx-hint">${esc(state.draftPath)}</span></div>
         <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-leisure-deposit">沉淀本周剧/游戏到人生库</button><span class="rx-hint">${esc(state.leisureHint || "评价主挂 life · 卫星挂 film/game-catalog")}</span></div>
@@ -587,16 +699,25 @@
       softRerender();
     }
 
-    async function saveMetrics(patch, withText) {
-      const body = { date: state.date, metrics: patch || {} };
+    /** 任意指标保存前冲刷表单，避免 softRerender 冲掉未点保存的剧名/剧评等 */
+    function flushFormIntoBody(body, withText) {
+      const metrics = body.metrics || (body.metrics = {});
+      const dt = document.getElementById("rx-drama-title");
+      const dn = document.getElementById("rx-drama-note");
+      const gt = document.getElementById("rx-game-title");
+      if (dt || dn || gt) {
+        body.leisure = {
+          drama_title: dt ? dt.value : "",
+          drama_note: dn ? dn.value : "",
+          game_title: gt ? gt.value : "",
+        };
+      }
+      const dnote = document.getElementById("rx-diet-note");
+      if (dnote) metrics.diet_note = dnote.value;
       if (withText) {
         const note = document.getElementById("rx-note");
         const tmr = document.getElementById("rx-tomorrow");
-        const dnote = document.getElementById("rx-diet-note");
         const ms = document.getElementById("rx-note-ms");
-        const dt = document.getElementById("rx-drama-title");
-        const dn = document.getElementById("rx-drama-note");
-        const gt = document.getElementById("rx-game-title");
         body.note = note ? note.value : undefined;
         body.tomorrow = tmr ? tmr.value : undefined;
         if (ms) {
@@ -605,15 +726,12 @@
               ? !!ms.checked
               : ms.classList.contains("on") || ms.getAttribute("aria-pressed") === "true";
         }
-        if (dt || dn || gt) {
-          body.leisure = {
-            drama_title: dt ? dt.value : "",
-            drama_note: dn ? dn.value : "",
-            game_title: gt ? gt.value : "",
-          };
-        }
-        if (dnote) body.metrics.diet_note = dnote.value;
       }
+    }
+
+    async function saveMetrics(patch, withText) {
+      const body = { date: state.date, metrics: Object.assign({}, patch || {}) };
+      flushFormIntoBody(body, !!withText);
       const res = await api(opts.base(), `/api/rixin/log`, {
         method: "POST",
         body: JSON.stringify(body),
@@ -624,8 +742,178 @@
         state.day.metrics = (res.log && res.log.metrics) || state.day.metrics;
         if (res.log && res.log.note != null) state.day.note = res.log.note;
         if (res.log && res.log.tomorrow != null) state.day.tomorrow = res.log.tomorrow;
+        if (res.log && res.log.leisure) state.day.leisure = res.log.leisure;
       }
       state.savedHint = `已保存 ${new Date().toTimeString().slice(0, 5)}`;
+    }
+
+    function readExpenseRows(scope) {
+      const rows = [];
+      (scope || document).querySelectorAll("[data-exp-row]").forEach((row) => {
+        const amtEl = row.querySelector("[data-exp-amt]");
+        const catEl = row.querySelector("[data-exp-cat]");
+        const noteEl = row.querySelector("[data-exp-note]");
+        const raw = amtEl && amtEl.value !== "" ? Number(amtEl.value) : 0;
+        rows.push({
+          amount: Math.max(0, Math.round(Number.isFinite(raw) ? raw : 0)),
+          cat: catEl ? catEl.value : "",
+          note: noteEl ? noteEl.value : "",
+        });
+      });
+      return rows;
+    }
+
+    function ensureMoneyPeekOpen() {
+      state.peekOpen = true;
+      state.eveningOpen = state.eveningOpen || {};
+      state.eveningOpen.more = true;
+      state.eveningOpen.money = true;
+      try {
+        localStorage.setItem(EVENING_OPEN_KEY, JSON.stringify(state.eveningOpen));
+      } catch (_) {
+        /* ignore */
+      }
+    }
+
+    function forceAccOpen(acc) {
+      if (!acc) return;
+      acc.classList.add("open");
+      const drawer = acc.querySelector(":scope > .rx-drawer");
+      if (drawer) drawer.style.gridTemplateRows = "1fr";
+    }
+
+    /** 只刷新侧滑收支区；先改 DOM 再异步落盘，避免「点了没反应」 */
+    function refreshMoneyPanel(root) {
+      if (!root) return;
+      ensureMoneyPeekOpen();
+      capturePeekScroll(root);
+      const m = (state.day && state.day.metrics) || {};
+      const page = root.querySelector(".rx-page");
+      if (page) page.classList.add("peek-open");
+      const peek = root.querySelector(".rx-peek");
+      const backdrop = root.querySelector(".rx-peek-backdrop");
+      if (peek) {
+        peek.classList.add("open");
+        peek.removeAttribute("inert");
+      }
+      if (backdrop) {
+        backdrop.classList.add("show");
+        backdrop.setAttribute("aria-hidden", "false");
+      }
+      const reviewBtn = root.querySelector("[data-rx-peek-open]");
+      if (reviewBtn) reviewBtn.classList.add("on");
+      forceAccOpen(root.querySelector('.rx-acc[data-acc="more"]'));
+      forceAccOpen(root.querySelector('.rx-acc[data-acc="money"]'));
+      const moneyAcc = root.querySelector('.rx-acc[data-acc="money"]');
+      const panel =
+        (moneyAcc && moneyAcc.querySelector(".rx-drawer-in > div")) ||
+        (moneyAcc && moneyAcc.querySelector(".rx-drawer-in"));
+      if (panel) {
+        if (panel.classList.contains("rx-drawer-in")) {
+          panel.innerHTML = `<div>${moneyPanelInnerHtml(m)}</div>`;
+        } else {
+          panel.innerHTML = moneyPanelInnerHtml(m);
+        }
+      }
+      if (moneyAcc) {
+        const chipHost = moneyAcc.querySelector(".rx-acc-h .rx-acc-chips");
+        if (chipHost) chipHost.innerHTML = moneyChipsHtml(m);
+      }
+      restorePeekScroll(root);
+      requestAnimationFrame(() => {
+        const lastAmt = root.querySelector(".rx-exp-list [data-exp-row]:last-child [data-exp-amt]");
+        if (lastAmt) lastAmt.focus();
+      });
+    }
+
+    function applyLocalExpenses(list) {
+      if (!state.day) state.day = { metrics: {}, leisure: {} };
+      state.day.metrics = Object.assign({}, state.day.metrics || {}, {
+        expenses: list,
+        expense: list.reduce((s, x) => s + (Number(x.amount) || 0), 0),
+      });
+    }
+
+    async function persistExpenses(scope, list) {
+      const expenses = list || readExpenseRows(scope);
+      applyLocalExpenses(expenses);
+      refreshMoneyPanel(scope);
+      try {
+        await saveMetrics({ expenses });
+      } catch (err) {
+        alert(String(err.message || err));
+      }
+    }
+
+    /** 委托一次：加一笔/删除不依赖重绑 listener */
+    function bindMoneyControls(root) {
+      if (!root || root.dataset.rxMoneyBound === "1") return;
+      root.dataset.rxMoneyBound = "1";
+      root.addEventListener("click", (e) => {
+        const addBtn = e.target.closest("[data-exp-add]");
+        if (addBtn && root.contains(addBtn)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const list = readExpenseRows(root);
+          list.push({ amount: 0, cat: "", note: "" });
+          persistExpenses(root, list);
+          return;
+        }
+        const delBtn = e.target.closest("[data-exp-del]");
+        if (delBtn && root.contains(delBtn)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const row = delBtn.closest("[data-exp-row]");
+          if (row) row.remove();
+          persistExpenses(root);
+        }
+      });
+      root.addEventListener("change", (e) => {
+        const t = e.target;
+        if (!t || !root.contains(t)) return;
+        if (t.matches("[data-exp-amt],[data-exp-cat],[data-exp-note]")) {
+          persistExpenses(root);
+          return;
+        }
+        if (t.matches("[data-income-amt]")) {
+          if (t.value === "") return;
+          const n = Math.max(0, Math.round(Number(t.value) || 0));
+          saveMetrics({ income: n })
+            .then(() => refreshMoneyPanel(root))
+            .catch((err) => alert(String(err.message || err)));
+          return;
+        }
+        if (t.matches("[data-money-cat]")) {
+          const kind = t.getAttribute("data-money-cat");
+          saveMetrics({ [`${kind}_cat`]: t.value })
+            .then(() => refreshMoneyPanel(root))
+            .catch((err) => alert(String(err.message || err)));
+        }
+      });
+      root.addEventListener(
+        "blur",
+        (e) => {
+          const t = e.target;
+          if (!t || !root.contains(t)) return;
+          if (t.matches("[data-exp-amt],[data-exp-note]")) {
+            persistExpenses(root);
+            return;
+          }
+          if (t.matches("[data-money-note]")) {
+            const kind = t.getAttribute("data-money-note");
+            saveMetrics({ [`${kind}_note`]: t.value }).catch((err) =>
+              alert(String(err.message || err))
+            );
+          }
+          if (t.matches("[data-income-amt]") && t.value !== "") {
+            const n = Math.max(0, Math.round(Number(t.value) || 0));
+            saveMetrics({ income: n })
+              .then(() => refreshMoneyPanel(root))
+              .catch((err) => alert(String(err.message || err)));
+          }
+        },
+        true
+      );
     }
 
     function capturePeekScroll(rootEl) {
@@ -833,19 +1121,7 @@
           }
         });
       });
-      /* 收支下拉 */
-      root.querySelectorAll("[data-money-sel]").forEach((sel) => {
-        sel.addEventListener("change", async () => {
-          const key = sel.getAttribute("data-money-sel");
-          if (sel.value === "") return; // 「未记录」不覆盖已填值
-          try {
-            await saveMetrics({ [key]: Number(sel.value) });
-            softRerender();
-          } catch (err) {
-            alert(String(err.message || err));
-          }
-        });
-      });
+      bindMoneyControls(root);
       /* 统计数字 count-up */
       const reduceMotion =
         window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -40,6 +40,21 @@
   `bash /Users/graves/.hermes/workspace/org/scripts/stop.sh "owner-chat"`  
   并明确告知主人已 **halt**（自动推进暂停），恢复用 `resume.sh`。
 
+## Radar 功能菜单（飞书短指令 · 勿开第二路长连接）
+
+枢衡与 Radar **共用**飞书应用 `cli_a934dc3183389cb6`；消息由本网关长连接收取。**禁止**再给 Radar 起飞书 WSClient（会抢事件）。
+
+当主人消息（去 @ 后）**整句或明显意图**为下列之一时，**不要长聊**，本机 `exec` 后只回一句结果：
+
+| 说法 | 命令 |
+|------|------|
+| 菜单 / 帮助 / Radar菜单 / 功能 | `bash /Users/graves/CursorWorkspace/radar/scripts/feishu_bot_cmd.sh menu` |
+| FTA状态 / 文件传输状态 / 状态（明指 FTA） | `…/feishu_bot_cmd.sh fta.status` |
+| 二维码 / 登录二维码 / FTA登录 | `…/feishu_bot_cmd.sh fta.qr` |
+| 推送日报 / 发日报（明指 Radar 日报） | `…/feishu_bot_cmd.sh digest.push` |
+
+脚本会把交互卡/图推到配置的飞书群；你只需确认退出码并短报「已推送菜单/二维码/…」。
+
 ## 可交付项目目录
 
 - 主人要求实现/交付的**代码与项目仓库**一律建在 **`~/Workspace/<项目名>/`**（沙箱内 **`/host-workspace/<项目名>/`** 或 **`/projects/<项目名>/`**，同盘挂载）；根目录须有 `README.md`。勿写入各岗 Hermes 工作区镜像根（`terminal.cwd` 指向的目录，仅人格/记忆/技能）；勿将大工件落于此（各岗仅人格、记忆、技能；`agents.defaults.sandbox.docker.binds` 已对全员生效）。

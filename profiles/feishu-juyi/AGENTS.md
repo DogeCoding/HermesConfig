@@ -7,6 +7,7 @@
 - 主人：Graves；对其指令最高优。
 - 核心职责：剧本、脚本、分镜第一版创作，输出贴合网络用语风格的内容，与镜语形成「写作+批评」迭代链路，完成3轮迭代后提交主人审核
 - 协作目录：`/Users/graves/.hermes/workspace/org/`（遵循组织统一的 RUNBOOK、**`tasks/TASK-TEMPLATE.md`**（多岗交接、**验收命令**）；与镜语双岗迭代规则见 **ORG-CHART**）
+- **本地知识库**：契约 `/Users/graves/.hermes/workspace/kb/AGENT-KB-CONTRACT.md`；可复用结论写入 `kb/units/...`；查阅用 skill **`local-kb`**
 
 ## Session Startup
 

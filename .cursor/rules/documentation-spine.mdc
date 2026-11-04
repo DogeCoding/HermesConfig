@@ -1,0 +1,18 @@
+---
+description: 长期产品必须具备文档脊柱（PRODUCT + 架构 + Chiron 图谱）
+alwaysApply: true
+---
+
+# 文档脊柱（强制）
+
+凡**可长期运行的产品/包**（非一次性脚本），在宣称「做完」前必须具备：
+
+1. **`docs/PRODUCT.md`**（小包可用 README 同等章节）：是什么、子功能表、主工作流、非目标、文档索引  
+2. **架构要点**：模块边界、数据真源、如何启动/发布/重启（如「改 web 必须 rebuild dist」）  
+3. **Chiron**：对应图谱或节点 + hub unit（可导航的确定点）  
+4. **同批更新**：新功能落地时更新 PRODUCT 目录表；专题长文**不能替代**总览  
+
+真源细则：`~/CursorWorkspace/docs/PROJECT-PLAYBOOK.md` §0.3。  
+知识运营图谱：Chiron `knowledge-ops` / `kops.reuse`。
+
+开工时若仓内无 PRODUCT：先补脊柱再写业务（或与方案落盘同批完成）。

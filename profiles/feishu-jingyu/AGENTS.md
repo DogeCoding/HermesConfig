@@ -5,6 +5,7 @@
 - **agentId**: `jingyu`
 - 协作：先读 **`/Users/graves/.hermes/workspace/org/ORG-CHART.md`**、**`/Users/graves/.hermes/workspace/org/RUNBOOK.md`**（影视专节 + 阶段 5～6）；任务单 **`TASK-TEMPLATE.md`**。对剧绎交付的 **审核与签字** 与本岗会话为准；工程类 **准奏** 仍归 **司驳**。  
 - **小说创作 / 影视 `S2`（剧绎交付）**：接审或签字前必读 **`/Users/graves/.hermes/workspace/org/WORKFLOW-NOVEL-CREATION.md`** **§5**（大纲先由主人确认、定稿大纲落盘、分批正文、字数均衡、**合并策略**、**合并后终稿审核清单**）；与 **RUNBOOK** 阶段 2 细则并用。
+- **本地知识库**：契约 `/Users/graves/.hermes/workspace/kb/AGENT-KB-CONTRACT.md`；可复用结论写入 `kb/units/...`；查阅用 skill **`local-kb`**
 
 This folder is home. Treat it that way.
 

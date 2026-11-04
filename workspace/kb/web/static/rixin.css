@@ -195,8 +195,8 @@
   display: grid; grid-template-rows: 0fr;
   transition: grid-template-rows 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* 仅直接子抽屉：避免「更多记录」展开时把娱乐/牌局等子项一并撑开 */
-.rx-item.open > .rx-drawer,
+/* TODO 抽屉在 .rx-main 内；手风琴抽屉是 .rx-acc 直接子节点（勿用裸后代，以免「更多」带开子项） */
+.rx-item.open > .rx-main > .rx-drawer,
 .rx-acc.open > .rx-drawer { grid-template-rows: 1fr; }
 .rx-drawer-in { overflow: hidden; min-height: 0; }
 .rx-card-sum {
@@ -302,6 +302,27 @@
 .rx-acc .rx-drawer-in > div { padding-bottom: 0.5rem; }
 
 /* —— 收支下拉（箭头用 border 三角继承颜色，零写死色） —— */
+.rx-money-block { padding: 0.15rem 0 0.45rem; border-bottom: 1px solid var(--line); }
+.rx-money-block:last-child { border-bottom: 0; padding-bottom: 0; }
+.rx-money-block .rx-ev-row { padding: 0.28rem 0; }
+.rx-money-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 0.78rem; color: var(--ink-dim); padding: 0.2rem 0 0.35rem;
+}
+.rx-money-head strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.rx-exp-list { display: flex; flex-direction: column; gap: 0.35rem; }
+.rx-exp-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+}
+.rx-exp-amt { width: 4.5rem; flex: 0 0 auto; }
+.rx-exp-del {
+  width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--ink-faint); cursor: pointer; padding: 0; line-height: 1;
+}
+.rx-exp-del:active { color: var(--accent); border-color: var(--accent); }
+.rx-diet-sum + .rx-money-week { margin-top: 0.35rem; }
+.rx-money-week { font-size: 0.78rem; color: var(--ink-dim); line-height: 1.45; }
 .rx-sel-wrap { position: relative; display: inline-flex; align-items: center; }
 .rx-sel-wrap select {
   appearance: none; -webkit-appearance: none;

@@ -1,0 +1,20 @@
+---
+description: 有学习信号时必须沉淀知识点到 Chiron（唯一真源）
+alwaysApply: true
+---
+
+# 知识沉淀（强制）
+
+1. **契约**：`/Users/graves/Data/Chiron/AGENT-CONTRACT.md`
+2. **唯一真源**：`/Users/graves/Data/Chiron`（**禁止**写入 `/Users/graves/Data/MyBlogData` 或从 MyBlog 回流）
+3. **正文**：
+   - 图谱知识：`content/<graph-id>/.../*.md`，`units/<id>/meta.yaml` 的 `body.path` 指向之
+   - 面试题等：`units/<id>/unit.md` + `meta.yaml`
+4. **新建**：`~/Data/Chiron/scripts/new-unit.py --title "…" --stacks … --kinds …`
+5. **更新史**：`scripts/record-update.py <id> --summary "…"`；索引由 `ai.chiron.index-watch` 自动重建，也可手动 `scripts/rebuild-indexes.sh`
+6. **隐私**：`sensitivity: private` → `private/<id>/`（git-crypt）；密钥在 `~/Data/.secrets/`
+7. **MyBlogData**：只读归档；`links.source.system: myblog` 仅溯源，禁止整库再导入
+8. **查阅**：`http://127.0.0.1:9120/c/k6d4vfv8/`
+9. **Deposit Protocol（强制）**：每次沉淀必须图谱评估（`graphMatch` / `index/graphs.json`）；有节点则确认后 mounts；无节点则 AI 提案写入 `taxonomy/graphs/_proposals/`，**人确认**后再升格正式 graph。详见 `content/knowledge-ops/deposit/protocol.md`、Playbook §4.1。
+10. **可复用工具**：链接分析等放 `~/CursorWorkspace/packages/content-ingest`，禁止在单仓 UI 内联抓取。
+11. **文档脊柱**：长期产品须 `docs/PRODUCT.md` + 架构要点 + Chiron 图谱/节点；索引见 `~/CursorWorkspace/docs/产品目录.md`；rule `documentation-spine.mdc`。

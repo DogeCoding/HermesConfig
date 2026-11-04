@@ -21,7 +21,7 @@ platforms:
           policy: open
           require_mention: true
 model:
-  default: doubao-seed-2.0-pro
+  default: doubao-seed-2.1-turbo
   provider: custom:volc-coding
   context_length: 256000
 terminal:
