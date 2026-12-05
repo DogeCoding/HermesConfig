@@ -946,6 +946,38 @@
         ${reviewPanelHtml()}`;
     }
 
+
+    function manageWeekStripHtml() {
+      const w = state.week;
+      if (!w) return `<p class="rx-hint">本周进度加载中…</p>`;
+      const cells = (w.days || [])
+        .map((d) => {
+          const dt = parseISO(d.date);
+          const wd = WD_ZH[(dt.getDay() + 6) % 7];
+          const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+          const cls = [
+            "rx-mgmt-wcell",
+            d.date === w.today ? "is-today" : "",
+            d.all_done ? "is-full" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<button type="button" class="${cls}" data-open-today="${d.date}" title="打开今日">
+            <span>${wd}</span><strong>${dt.getDate()}</strong><em>${pct}%</em>
+          </button>`;
+        })
+        .join("");
+      return `<div class="rx-mgmt-wstrip">
+        <div class="rx-week-navline">
+          <button type="button" class="rx-day-nav" data-week-nav="-7">‹</button>
+          <span>${esc((w.monday || "").slice(5))} – ${esc((w.sunday || "").slice(5))} · 只读</span>
+          <button type="button" class="rx-day-nav" data-week-nav="7">›</button>
+        </div>
+        <div class="rx-mgmt-wrow">${cells}</div>
+        <p class="rx-hint">完整周历与复盘在「今日 → 周历」</p>
+      </div>`;
+    }
+
     function manageHtml() {
       const m = state.manage || {};
       const series = m.series || {};
@@ -1032,14 +1064,16 @@
           <button type="button" class="ghost" data-mgmt-env>设置本周用钱</button>
         </section>
         <section class="rx-mgmt-week">
-          <h3 class="rx-mgmt-week-title">本周预览 · 复盘</h3>
-          ${weekBodyHtml()}
+          <h3 class="rx-mgmt-week-title">本周进度</h3>
+          ${manageWeekStripHtml()}
         </section>
       </div>`;
     }
 
     function renderHtml() {
-      return state.view === "week" ? weekHtml() : todayHtml();
+      if (state.view === "manage") return manageHtml();
+      if (state.view === "week") return weekHtml();
+      return todayHtml();
     }
 
 
@@ -1642,13 +1676,13 @@
       root.querySelectorAll("[data-rx-tab]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const v = btn.getAttribute("data-rx-tab");
+          /* 页内今日|周历都属于侧栏「今日」 */
+          if (typeof opts.setRixinView === "function") opts.setRixinView("today");
           if (v === "week") {
             state.view = "week";
-            if (typeof opts.setRixinView === "function") opts.setRixinView("week");
             await loadWeek(state.anchor);
           } else {
             state.view = "today";
-            if (typeof opts.setRixinView === "function") opts.setRixinView("today");
             await loadDay(state.date);
           }
           softRerender();
@@ -2161,8 +2195,13 @@
         await loadDay(state.date || undefined);
       },
       async enterWeek() {
+        /* 兼容：周历只在今日页内，侧栏「今日」下打开周历 Tab */
         state.view = "week";
         await loadWeek(state.anchor || undefined);
+      },
+      async enterManage() {
+        state.view = "manage";
+        await loadManage();
       },
     };
   }

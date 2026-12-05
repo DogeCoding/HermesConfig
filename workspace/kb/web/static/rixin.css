@@ -1152,3 +1152,27 @@
   display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0 0.55rem;
   color: var(--ink-dim); font-size: 0.82rem;
 }
+
+/* 管理页：只读周进度一排（手机不隐藏） */
+.rx-manage-page { max-width: 56rem; }
+.rx-mgmt-wstrip { margin-top: 0.25rem; }
+.rx-mgmt-wrow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.rx-mgmt-wcell {
+  display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+  padding: 0.35rem 0.15rem; border: 1px solid var(--line); border-radius: 0.4rem;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+}
+.rx-mgmt-wcell span { font-size: 0.68rem; color: var(--ink-dim); }
+.rx-mgmt-wcell strong { font-size: 0.95rem; }
+.rx-mgmt-wcell em { font-style: normal; font-size: 0.68rem; color: var(--ink-dim); }
+.rx-mgmt-wcell.is-today { border-color: var(--accent); color: var(--accent); }
+.rx-mgmt-wcell.is-full { opacity: 0.85; }
+@media (max-width: 700px) {
+  .rx-mgmt-grid { grid-template-columns: 1fr; }
+  .rx-mgmt-money { grid-template-columns: 1fr 1fr; }
+  .rx-manage-page { max-width: none; }
+}
