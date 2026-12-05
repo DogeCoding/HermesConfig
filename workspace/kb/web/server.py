@@ -15,6 +15,7 @@ import rixin_extra
 import rixin_inbox
 import rixin_manage
 import rixin_calendar
+import rixin_series
 
 CHIRON = Path(
     os.environ.get("CHIRON_ROOT", os.environ.get("KB_ROOT", Path.home() / "Data/Chiron"))
@@ -533,7 +534,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m31"></script>
+  <script src="__BASE__/static/rixin.js?v=m32"></script>
   <script src="__BASE__/static/app.js?v=m11"></script>
 </body>
 </html>
@@ -690,6 +691,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/rixin/manage":
             qs = parse_qs(parsed.query or "")
             raw = (qs.get("week") or [None])[0]
+            selected = (qs.get("series") or [None])[0]
             week = None
             if raw:
                 try:
@@ -698,7 +700,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     self._json_status(400, {"error": "week 需 YYYY-MM-DD"})
                     return
-            self._json(rixin_manage.manage_bundle(CHIRON, week))
+            self._json(rixin_manage.manage_bundle(CHIRON, week, selected=selected))
             return
         if path == "/api/rixin/play":
             qs = parse_qs(parsed.query or "")
@@ -1025,6 +1027,111 @@ class Handler(BaseHTTPRequestHandler):
             step = (payload.get("step") or "").strip()
             try:
                 bundle = rixin_manage.add_step(CHIRON, item_id=item_id, step=step)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/money":
+            # 一张表：账面 + 本周能支配 + 四信封
+            week_raw = payload.get("week_start")
+            week = None
+            if week_raw:
+                try:
+                    from datetime import date as _date
+                    week = _date.fromisoformat(str(week_raw)[:10])
+                except ValueError:
+                    self._json_status(400, {"error": "week_start 需 YYYY-MM-DD"})
+                    return
+            try:
+                if payload.get("on_hand") is not None:
+                    rixin_store.update_cash(CHIRON, payload.get("on_hand"), payload.get("monthly_burn"))
+                data = rixin_store.update_envelopes(
+                    CHIRON,
+                    payload.get("allocated"),
+                    None,
+                    week_start=week,
+                    budget=payload.get("budget"),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except (OSError, TypeError) as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({
+                "ok": True,
+                "ledger": data,
+                "envelopes": rixin_store.envelope_view(CHIRON, week),
+                "manage": rixin_manage.manage_bundle(CHIRON, week),
+            })
+            return
+
+        if path == "/api/rixin/manage/series-add":
+            try:
+                bundle = rixin_series.add_series(
+                    CHIRON,
+                    name=str(payload.get("name") or ""),
+                    goal=str(payload.get("goal") or ""),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/series-propose":
+            try:
+                draft = rixin_series.propose_series(
+                    CHIRON,
+                    name=str(payload.get("name") or ""),
+                    goal=str(payload.get("goal") or ""),
+                    mode=str(payload.get("mode") or "create"),
+                    series_id=(payload.get("series_id") or None),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            self._json(draft)
+            return
+
+        if path == "/api/rixin/manage/series-adopt":
+            try:
+                bundle = rixin_series.adopt_series_draft(
+                    CHIRON,
+                    name=str(payload.get("name") or ""),
+                    goal=str(payload.get("goal") or ""),
+                    series_id=(payload.get("series_id") or None),
+                    tasks=list(payload.get("tasks") or []),
+                    replace_unfinished=bool(payload.get("replace_unfinished")),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/plan-reschedule":
+            try:
+                if payload.get("batch_drift"):
+                    bundle = rixin_series.reschedule_drift_batch(
+                        CHIRON,
+                        series_id=str(payload.get("series_id") or ""),
+                        target_date=(payload.get("date") or None),
+                    )
+                else:
+                    bundle = rixin_series.reschedule_plan_todo(
+                        CHIRON,
+                        todo_id=str(payload.get("todo_id") or ""),
+                        new_date=str(payload.get("date") or ""),
+                    )
             except ValueError as exc:
                 self._json_status(400, {"error": str(exc)})
                 return

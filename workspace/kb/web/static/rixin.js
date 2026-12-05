@@ -295,9 +295,15 @@
     async function loadManage() {
       await loadWeek(state.anchor);
       const week = state.anchor || (state.week && state.week.monday) || "";
-      const q = week ? `?week=${encodeURIComponent(week)}` : "";
+      const params = new URLSearchParams();
+      if (week) params.set("week", week);
+      if (state.manageSeries) params.set("series", state.manageSeries);
+      const q = params.toString() ? `?${params}` : "";
       const manage = await api(opts.base(), `/api/rixin/manage${q}`);
       state.manage = manage;
+      if (manage && manage.workbench && manage.workbench.selected) {
+        state.manageSeries = manage.workbench.selected;
+      }
       if (manage && manage.money && state.stats) state.stats.envelopes = manage.money;
     }
 
@@ -978,7 +984,6 @@
 
     function manageHtml() {
       const m = state.manage || {};
-      const series = m.series || {};
       const sync = m.sync || {};
       const money = m.money || {};
       const dirty = !!sync.dirty;
@@ -991,48 +996,86 @@
           : sync.last_write
             ? `上次写入：${sync.last_write}`
             : `日历「${esc(m.calendar_name || "日新")}」已接入`;
-      const resultBlock = (sid, block) => {
-        const results = (block && block.results) || [];
-        const items = results.length
-          ? results
-              .map((r) => {
-                const meta = [r.fixed ? "固定" : "", r.date || "", r.time || ""].filter(Boolean).join(" · ");
-                const steps = (r.steps || []).map((s) => `<li>${esc(s)}</li>`).join("");
-                const acts = r.fixed
-                  ? ""
-                  : `<div class="rx-mgmt-acts">
-                      <button type="button" class="ghost" data-mgmt-date="${esc(r.id)}">改期</button>
-                      <button type="button" class="ghost" data-mgmt-step="${esc(r.id)}">+ 步骤</button>
-                      <button type="button" class="ghost" data-mgmt-abandon="${esc(r.id)}">放弃</button>
-                    </div>`;
-                return `<div class="rx-mgmt-item">
-                  <strong>${esc(r.title || "")}</strong>
-                  <span class="rx-hint">${esc(meta)}</span>
-                  ${steps ? `<ul class="rx-mgmt-steps">${steps}</ul>` : ""}
-                  ${acts}
-                </div>`;
-              })
-              .join("")
-          : `<p class="rx-hint">本周还没有结果</p>`;
-        return `<article class="rx-mgmt-card" data-series="${sid}">
-          <h3>${esc((block && block.zh) || sid)}
-            <button type="button" class="ghost" data-mgmt-add="${sid}">+ 结果</button>
-          </h3>
-          ${items}
-        </article>`;
-      };
-      const uns = (m.unscheduled || [])
-        .map(
-          (u) => `<div class="rx-mgmt-item">
-            <strong>${esc(u.title || "")}</strong>
-            <span class="rx-hint">${esc(u.source || "未安排")}</span>
+      const registry = m.registry || [];
+      const wb = m.workbench || {};
+      const selected = state.manageSeries || wb.selected || (registry[0] && registry[0].id) || "";
+      const chips = registry
+        .map((s) => `<button type="button" class="rx-chip-btn ${s.id === selected ? "is-on" : ""}" data-mgmt-series="${esc(s.id)}">${esc(s.zh || s.id)}</button>`)
+        .join("") + `<button type="button" class="rx-chip-btn is-add" data-mgmt-series-add>+ 新系列</button>`;
+      const tasks = wb.tasks || [];
+      const pct = wb.total ? Math.round((100 * (wb.done || 0)) / wb.total) : 0;
+      const taskRows = tasks.length
+        ? tasks
+            .map((task) => {
+              const st = task.done ? "is-done" : task.drift ? "is-drift" : task.date === todayIso() ? "is-due" : "";
+              const stLabel = task.done ? "完成" : task.drift ? "过日" : task.date === todayIso() ? "今天" : (task.date || "").slice(5);
+              const acts = task.done
+                ? ""
+                : `<div class="acts">
+                    <button type="button" class="ghost" data-mgmt-plan-tomorrow="${esc(task.id)}">改明天</button>
+                    <button type="button" class="ghost" data-mgmt-plan-date="${esc(task.id)}" data-date="${esc(task.date || "")}">改期</button>
+                  </div>`;
+              return `<div class="rx-wb-task">
+                <span class="st ${st}">${esc(stLabel)}</span>
+                <div><strong>${esc(task.title || "")}</strong>
+                  <div class="rx-hint">${esc(task.date || "")}${task.estimate_min ? ` · ${task.estimate_min}min` : ""}</div></div>
+                ${acts}
+              </div>`;
+            })
+            .join("")
+        : `<p class="rx-hint">本系列本周还没有任务。可用「重新梳理」或新增系列出草案。</p>`;
+      const moneyOpen = !!state.moneySheetOpen;
+      const draft = state.seriesDraft;
+      const draftHtml = draft
+        ? `<div class="rx-draft">
+            <h4>草案（${esc(draft.source || "")} · 未写入）</h4>
+            ${(draft.tasks || [])
+              .map(
+                (task, idx) => `<label class="rx-draft-item">
+                  <input type="checkbox" data-draft-idx="${idx}" ${task.selected === false ? "" : "checked"}/>
+                  <span><strong>${esc(task.title || "")}</strong> · ${esc(task.date || "")} · ${task.estimate_min || 30}min</span>
+                </label>`
+              )
+              .join("")}
+            <p class="rx-hint">勾选后点采纳才写入计划；不会自动写日历。</p>
             <div class="rx-mgmt-acts">
-              <button type="button" class="ghost" data-mgmt-schedule="${esc(u.id)}">排进系列</button>
-              <button type="button" class="ghost" data-mgmt-abandon="${esc(u.id)}">放弃</button>
+              <button type="button" class="ghost" data-mgmt-draft-cancel>丢弃</button>
+              <button type="button" class="rx-save" data-mgmt-draft-adopt>采纳所选</button>
             </div>
           </div>`
-        )
-        .join("");
+        : "";
+      const seriesForm = state.seriesFormOpen
+        ? `<div class="rx-money-sheet">
+            <h4>${state.seriesFormMode === "replan" ? "重新梳理编排" : "+ 新系列"}</h4>
+            <div class="rx-field"><label>系列名</label><input id="rx-series-name" value="${esc((state.seriesFormName || (wb.series && wb.series.zh) || ""))}"/></div>
+            <div class="rx-field"><label>目标（一两句，可粘贴杂乱 TODO）</label><textarea id="rx-series-goal">${esc(state.seriesFormGoal || (wb.series && wb.series.goal) || "")}</textarea></div>
+            <div class="rx-mgmt-acts">
+              <button type="button" class="ghost" data-mgmt-series-form-cancel>取消</button>
+              <button type="button" class="rx-save" data-mgmt-series-propose>分析并编排草案</button>
+            </div>
+            ${draftHtml}
+          </div>`
+        : draftHtml;
+      const moneySheet = moneyOpen
+        ? `<div class="rx-money-sheet">
+            <h4>设置本周用钱</h4>
+            <div class="rx-field"><label>账面（已到手）</label><input id="rx-money-cash" inputmode="numeric" value="${money.cash_now != null ? money.cash_now : 0}"/></div>
+            <div class="rx-field"><label>本周能支配（≤账面）</label><input id="rx-money-budget" inputmode="numeric" value="${money.budget != null ? money.budget : 0}"/></div>
+            <p class="rx-money-hint">信封合计 ≤ 能支配 ≤ 账面</p>
+            <div class="rx-env-grid">
+              ${(money.envelopes || [])
+                .map(
+                  (e) => `<div class="rx-field"><label>${esc(e.zh)}</label>
+                    <input data-rx-env="${esc(e.id)}" inputmode="numeric" value="${e.allocated || 0}"/></div>`
+                )
+                .join("")}
+            </div>
+            <div class="rx-mgmt-acts">
+              <button type="button" class="ghost" data-mgmt-money-cancel>取消</button>
+              <button type="button" class="rx-save" data-mgmt-money-save>保存</button>
+            </div>
+          </div>`
+        : "";
       const envRows = (money.envelopes || [])
         .map((e) => `<div class="rx-env-cell"><span class="rx-hint">${esc(e.zh)}</span><b>${e.remaining}</b><span class="rx-hint">配 ${e.allocated}</span></div>`)
         .join("");
@@ -1051,19 +1094,30 @@
             <button type="button" class="rx-save" data-mgmt-cal-write ${calOn && dirty ? "" : "disabled"}>写入日历</button>
           </div>
         </section>
-        <section class="rx-mgmt-grid">
-          ${["income", "body", "learn", "build"].map((sid) => resultBlock(sid, series[sid])).join("")}
-        </section>
-        <section class="rx-mgmt-card">
-          <h3>未安排 <button type="button" class="ghost" data-mgmt-add="">+ 待办</button></h3>
-          ${uns || `<p class="rx-hint">飞书记下的、过期未做的会聚在这里</p>`}
-        </section>
         <section class="rx-mgmt-money">
-          <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b>
-            <span class="rx-hint">账面 ≈${money.cash_now != null ? money.cash_now : "—"}</span></div>
+          <div class="rx-env-cell"><span class="rx-hint">账面</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
+          <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
           ${envRows}
-          <p class="rx-hint">${esc(money.line || "按周设置能支配，再拆进四个信封")}</p>
-          <button type="button" class="ghost" data-mgmt-env>设置本周用钱</button>
+          <p class="rx-hint" style="grid-column:1/-1">${esc(money.line || "按周设置能支配，再拆进四个信封")}</p>
+          <button type="button" class="ghost" data-mgmt-money-open style="grid-column:1/-1">设置用钱</button>
+          <div style="grid-column:1/-1">${moneySheet}</div>
+        </section>
+        <section>
+          <h3 style="margin:0.85rem 0 0;font-size:0.95rem">系列工作台</h3>
+          <div class="rx-series-chips">${chips}</div>
+          <div class="rx-wb">
+            <div class="rx-wb-head">
+              <strong>${esc((wb.series && wb.series.zh) || selected || "系列")}</strong>
+              <span class="rx-wb-prog">${wb.done || 0}/${wb.total || 0} · 今日待做 ${wb.today_due || 0} · 偏移 ${wb.drift || 0}</span>
+            </div>
+            <div class="rx-wb-bar"><i style="width:${pct}%"></i></div>
+            <div class="rx-mgmt-acts">
+              <button type="button" class="ghost" data-mgmt-series-replan>重新梳理编排</button>
+              <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"}>过日批量改明天</button>
+            </div>
+            ${taskRows}
+            ${seriesForm}
+          </div>
         </section>
         <section class="rx-mgmt-week">
           <h3 class="rx-mgmt-week-title">本周进度</h3>
@@ -1678,44 +1732,138 @@
           }
         });
       });
-      root.querySelectorAll("[data-mgmt-env]").forEach((btn) => {
+      // money sheet + dynamic series workbench
+      root.querySelectorAll("[data-mgmt-money-open]").forEach((btn) => {
+        btn.addEventListener("click", () => { state.moneySheetOpen = true; softRerender(); });
+      });
+      root.querySelectorAll("[data-mgmt-money-cancel]").forEach((btn) => {
+        btn.addEventListener("click", () => { state.moneySheetOpen = false; softRerender(); });
+      });
+      root.querySelectorAll("[data-mgmt-money-save]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          const money = (state.manage && state.manage.money) || {};
-          const weekStart = money.week_start || (state.manage && state.manage.week_start) || "";
-          const budget = prompt(
-            `本周能支配（≤账面 ${money.cash_now != null ? money.cash_now : "?"}）`,
-            String(money.budget != null ? money.budget : 0)
-          );
-          if (budget == null) return;
-          const cur = Object.fromEntries((money.envelopes || []).map((e) => [e.id, e.allocated || 0]));
-          const food = prompt("餐饮信封", String(cur.food || 0));
-          if (food == null) return;
-          const betel = prompt("烟槟榔信封", String(cur.betel_smoke || 0));
-          if (betel == null) return;
-          const fun = prompt("娱乐信封", String(cur.fun || 0));
-          if (fun == null) return;
-          const other = prompt("其他信封", String(cur.other || 0));
-          if (other == null) return;
+          const onHand = Number((root.querySelector("#rx-money-cash") || {}).value || 0);
+          const budget = Number((root.querySelector("#rx-money-budget") || {}).value || 0);
+          const allocated = {};
+          root.querySelectorAll("[data-rx-env]").forEach((inp) => {
+            allocated[inp.getAttribute("data-rx-env")] = Number(inp.value || 0);
+          });
+          const sum = Object.values(allocated).reduce((a, b) => a + b, 0);
+          if (budget > onHand) return alert(`本周能支配 ${budget} 不能超过账面 ${onHand}`);
+          if (sum > budget) return alert(`信封合计 ${sum} 不能超过本周能支配 ${budget}`);
+          const weekStart = (state.manage && state.manage.money && state.manage.money.week_start) || (state.manage && state.manage.week_start) || "";
           try {
-            const res = await api(opts.base(), "/api/rixin/ledger/envelopes", {
+            const res = await api(opts.base(), "/api/rixin/manage/money", {
+              method: "POST",
+              body: JSON.stringify({ week_start: weekStart || null, on_hand: onHand, budget, allocated }),
+            });
+            state.manage = res.manage;
+            if (state.stats) state.stats.envelopes = res.envelopes;
+            state.moneySheetOpen = false;
+            softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          state.manageSeries = btn.getAttribute("data-mgmt-series");
+          state.seriesFormOpen = false; state.seriesDraft = null;
+          await loadManage(); softRerender();
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series-add]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.seriesFormOpen = true; state.seriesFormMode = "create";
+          state.seriesFormName = ""; state.seriesFormGoal = ""; state.seriesDraft = null; softRerender();
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series-replan]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const wb = (state.manage && state.manage.workbench) || {};
+          state.seriesFormOpen = true; state.seriesFormMode = "replan";
+          state.seriesFormName = (wb.series && wb.series.zh) || "";
+          state.seriesFormGoal = (wb.series && wb.series.goal) || "";
+          state.seriesDraft = null; softRerender();
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series-form-cancel]").forEach((btn) => {
+        btn.addEventListener("click", () => { state.seriesFormOpen = false; state.seriesDraft = null; softRerender(); });
+      });
+      root.querySelectorAll("[data-mgmt-series-propose]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const name = ((root.querySelector("#rx-series-name") || {}).value || "").trim();
+          const goal = ((root.querySelector("#rx-series-goal") || {}).value || "").trim();
+          if (!name) return alert("先填系列名");
+          const mode = state.seriesFormMode === "replan" ? "replan" : "create";
+          try {
+            const draft = await api(opts.base(), "/api/rixin/manage/series-propose", {
+              method: "POST",
+              body: JSON.stringify({ name, goal, mode, series_id: mode === "replan" ? state.manageSeries : null }),
+            });
+            state.seriesDraft = draft; state.seriesFormName = name; state.seriesFormGoal = goal; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-draft-cancel]").forEach((btn) => {
+        btn.addEventListener("click", () => { state.seriesDraft = null; softRerender(); });
+      });
+      root.querySelectorAll("[data-mgmt-draft-adopt]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const draft = state.seriesDraft; if (!draft) return;
+          const tasks = (draft.tasks || []).map((task, idx) => {
+            const box = root.querySelector(`[data-draft-idx="${idx}"]`);
+            return Object.assign({}, task, { selected: !!(box && box.checked) });
+          });
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/series-adopt", {
               method: "POST",
               body: JSON.stringify({
-                week_start: weekStart || null,
-                budget: Number(budget) || 0,
-                allocated: {
-                  food: Number(food) || 0,
-                  betel_smoke: Number(betel) || 0,
-                  fun: Number(fun) || 0,
-                  other: Number(other) || 0,
-                },
+                name: draft.name || state.seriesFormName || "",
+                goal: draft.goal || state.seriesFormGoal || "",
+                series_id: draft.series_id || (state.seriesFormMode === "replan" ? state.manageSeries : null),
+                tasks,
+                replace_unfinished: state.seriesFormMode === "replan",
               }),
             });
-            if (state.manage) state.manage.money = res.envelopes;
-            if (state.stats) state.stats.envelopes = res.envelopes;
-            softRerender();
-          } catch (err) {
-            alert(String(err.message || err));
-          }
+            state.manage = res.manage;
+            if (res.manage && res.manage.workbench) state.manageSeries = res.manage.workbench.selected;
+            state.seriesFormOpen = false; state.seriesDraft = null; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series-drift]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("把本系列所有过日未勾任务改到今天？")) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
+              method: "POST",
+              body: JSON.stringify({ batch_drift: true, series_id: state.manageSeries, date: todayIso() }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-plan-tomorrow]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const d = new Date(); d.setDate(d.getDate() + 1);
+          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
+              method: "POST", body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-tomorrow"), date: iso }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-plan-date]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const dateS = prompt("改到哪一天？YYYY-MM-DD", btn.getAttribute("data-date") || todayIso());
+          if (!dateS) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
+              method: "POST", body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-date"), date: dateS.trim() }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
         });
       });
       root.querySelectorAll("[data-rx-tab]").forEach((btn) => {

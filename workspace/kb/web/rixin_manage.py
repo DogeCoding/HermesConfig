@@ -25,7 +25,13 @@ SERIES = (
     ("learn", "学习"),
     ("build", "做东西"),
 )
+# 兼容旧调用；动态系列以 manage.json registry 为准（见 rixin_series）
 SERIES_IDS = {s[0] for s in SERIES}
+
+
+def _known_series_ids(data: dict) -> set[str]:
+    import rixin_series
+    return rixin_series.registry_ids(data) | {s[0] for s in SERIES}
 
 
 def _now() -> str:
@@ -42,13 +48,17 @@ def week_monday(anchor: date | None = None) -> date:
 
 
 def _empty(week_start: date) -> dict:
-    return {
+    import rixin_series
+    data = {
         "week_start": week_start.isoformat(),
         "updated": _now(),
+        "registry": [dict(x) for x in rixin_series.DEFAULT_REGISTRY],
         "series": {sid: {"zh": zh, "results": []} for sid, zh in SERIES},
         "unscheduled": [],
         "sync": {"dirty": False, "last_write": None, "events": {}},
     }
+    rixin_series.ensure_registry(data)
+    return data
 
 
 def _ensure_body_fixed(data: dict) -> dict:
@@ -96,6 +106,8 @@ def load_manage(chiron: Path, week_start: date | None = None) -> dict:
     data = raw
     data.setdefault("week_start", ws.isoformat())
     data.setdefault("series", {})
+    import rixin_series
+    rixin_series.ensure_registry(data)
     for sid, zh in SERIES:
         data["series"].setdefault(sid, {"zh": zh, "results": []})
         data["series"][sid].setdefault("zh", zh)
@@ -120,16 +132,23 @@ def save_manage(chiron: Path, data: dict) -> dict:
     return data
 
 
-def manage_bundle(chiron: Path, week_start: date | None = None) -> dict:
+def manage_bundle(chiron: Path, week_start: date | None = None, selected: str | None = None) -> dict:
+    import rixin_series
+    # workbench_bundle 会再 load；此处先出基础字段，避免循环时重复算日历
     data = load_manage(chiron, week_start)
     ws = week_monday(week_start)
     preview = rixin_calendar.diff_calendar(chiron, ws)
     sync = dict(data.get("sync") or {})
     sync["dirty"] = bool(preview.get("dirty"))
     sync["counts"] = preview.get("counts") or {}
+    reg = rixin_series.ensure_registry(data)
+    sel = selected or (reg[0]["id"] if reg else None)
+    meta = next((x for x in reg if x.get("id") == sel), None)
+    tasks = rixin_series.series_tasks(chiron, meta or {}, ws) if meta else []
     return {
         "week_start": data["week_start"],
         "updated": data.get("updated"),
+        "registry": reg,
         "series": data.get("series") or {},
         "unscheduled": data.get("unscheduled") or [],
         "sync": sync,
@@ -137,6 +156,18 @@ def manage_bundle(chiron: Path, week_start: date | None = None) -> dict:
         "calendar_enabled": bool(preview.get("calendar_enabled")),
         "calendar_name": preview.get("calendar") or "日新",
         "calendar_error": preview.get("cli_error"),
+        "workbench": {
+            "selected": sel,
+            "series": meta,
+            "tasks": tasks,
+            "done": sum(1 for x in tasks if x.get("done")),
+            "total": len(tasks),
+            "drift": sum(1 for x in tasks if x.get("drift")),
+            "today_due": sum(
+                1 for x in tasks
+                if x.get("date") == rixin_store.rixin_today().isoformat() and not x.get("done")
+            ),
+        },
     }
 
 
@@ -162,12 +193,10 @@ def add_result(
         "steps": [],
     }
     if series_id:
-        if series_id not in SERIES_IDS:
+        if series_id not in _known_series_ids(data):
             raise ValueError("未知系列")
+        data.setdefault("series", {}).setdefault(series_id, {"zh": series_id, "results": []})
         results = data["series"][series_id].setdefault("results", [])
-        non_fixed = [r for r in results if not r.get("fixed")]
-        if len(non_fixed) >= 1:
-            raise ValueError("本系列本周已有结果，先完成或放弃再建")
         results.append(item)
     else:
         data.setdefault("unscheduled", []).append(
@@ -217,7 +246,7 @@ def reschedule_result(
         return manage_bundle(chiron, week_start)
     target = series_id or found_series
     if target:
-        if target not in SERIES_IDS:
+        if target not in _known_series_ids(data):
             raise ValueError("未知系列")
         item = {
             "id": found.get("id"),
@@ -227,10 +256,8 @@ def reschedule_result(
             "time": time_s if time_s is not None else found.get("time"),
             "steps": list(found.get("steps") or []),
         }
+        data.setdefault("series", {}).setdefault(target, {"zh": target, "results": []})
         results = data["series"][target].setdefault("results", [])
-        non_fixed = [r for r in results if not r.get("fixed")]
-        if len(non_fixed) >= 1 and not any(r.get("id") == item["id"] for r in non_fixed):
-            raise ValueError("目标系列本周已有结果")
         results.append(item)
     else:
         data.setdefault("unscheduled", []).append(
