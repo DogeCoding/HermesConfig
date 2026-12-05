@@ -982,11 +982,15 @@
       const sync = m.sync || {};
       const money = m.money || {};
       const dirty = !!sync.dirty;
-      const syncLabel = dirty
-        ? "有改动，尚未写入日历（本期只网页改期）"
-        : sync.last_write
-          ? `上次写入：${sync.last_write}`
-          : "日历接入前，改期只保存在管理页";
+      const calOn = !!m.calendar_enabled;
+      const counts = sync.counts || {};
+      const syncLabel = !calOn
+        ? m.calendar_error || "本机日历工具未就绪"
+        : dirty
+          ? `待同步：+${counts.add || 0} ~${counts.update || 0} −${counts.delete || 0}`
+          : sync.last_write
+            ? `上次写入：${sync.last_write}`
+            : `日历「${esc(m.calendar_name || "日新")}」已接入`;
       const resultBlock = (sid, block) => {
         const results = (block && block.results) || [];
         const items = results.length
@@ -1040,11 +1044,11 @@
           ${statsStripHtml()}
         </header>
         <section class="rx-mgmt-sync">
-          <b>${dirty ? "未写入日历" : "网页计划"}</b>
-          <span class="rx-hint">${esc(syncLabel)}</span>
+          <b>${dirty ? "未写入日历" : calOn ? "已对齐" : "网页计划"}</b>
+          <span class="rx-hint">${syncLabel}</span>
           <div class="rx-mgmt-acts">
-            <button type="button" class="ghost" disabled title="下一期">预览差异</button>
-            <button type="button" class="rx-save" disabled title="下一期">写入日历</button>
+            <button type="button" class="ghost" data-mgmt-cal-preview ${calOn ? "" : "disabled"}>预览差异</button>
+            <button type="button" class="rx-save" data-mgmt-cal-write ${calOn && dirty ? "" : "disabled"}>写入日历</button>
           </div>
         </section>
         <section class="rx-mgmt-grid">
@@ -1624,6 +1628,50 @@
               }),
             });
             state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-cal-preview]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            const week = (state.manage && state.manage.week_start) || "";
+            const res = await api(opts.base(), "/api/rixin/manage/calendar-preview", {
+              method: "POST",
+              body: JSON.stringify({ week: week || null }),
+            });
+            const p = res.preview || {};
+            const c = p.counts || {};
+            const lines = [
+              `日历「${p.calendar || "日新"}」`,
+              `新增 ${c.add || 0} · 更新 ${c.update || 0} · 删除 ${c.delete || 0}`,
+            ];
+            (p.adds || []).slice(0, 8).forEach((x) => lines.push(`+ ${x.title}`));
+            (p.updates || []).slice(0, 4).forEach((x) => lines.push(`~ ${x.title}`));
+            (p.deletes || []).slice(0, 4).forEach((x) => lines.push(`− ${x.title}`));
+            if ((c.add || 0) + (c.update || 0) + (c.delete || 0) > 16) lines.push("…");
+            alert(lines.join("\n"));
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-cal-write]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("写入本机苹果日历「日新」？可反复同步。")) return;
+          try {
+            const week = (state.manage && state.manage.week_start) || "";
+            const res = await api(opts.base(), "/api/rixin/manage/calendar-write", {
+              method: "POST",
+              body: JSON.stringify({ week: week || null }),
+            });
+            state.manage = res.manage;
+            const failed = (res.applied || []).filter((a) => !a.ok);
+            if (failed.length) {
+              alert(`部分失败 ${failed.length} 条：${failed[0].error || ""}`);
+            }
             softRerender();
           } catch (err) {
             alert(String(err.message || err));

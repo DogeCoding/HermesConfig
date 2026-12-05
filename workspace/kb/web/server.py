@@ -14,6 +14,7 @@ import rixin_store
 import rixin_extra
 import rixin_inbox
 import rixin_manage
+import rixin_calendar
 
 CHIRON = Path(
     os.environ.get("CHIRON_ROOT", os.environ.get("KB_ROOT", Path.home() / "Data/Chiron"))
@@ -532,7 +533,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m30"></script>
+  <script src="__BASE__/static/rixin.js?v=m31"></script>
   <script src="__BASE__/static/app.js?v=m11"></script>
 </body>
 </html>
@@ -1031,6 +1032,43 @@ class Handler(BaseHTTPRequestHandler):
                 self._json_status(500, {"error": str(exc)})
                 return
             self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/calendar-preview":
+            raw = (payload.get("week") or "").strip()
+            week = None
+            if raw:
+                try:
+                    from datetime import date as _date
+                    week = _date.fromisoformat(raw)
+                except ValueError:
+                    self._json_status(400, {"error": "week 需 YYYY-MM-DD"})
+                    return
+            try:
+                self._json({"ok": True, "preview": rixin_calendar.diff_calendar(CHIRON, week)})
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+            return
+
+        if path == "/api/rixin/manage/calendar-write":
+            raw = (payload.get("week") or "").strip()
+            week = None
+            if raw:
+                try:
+                    from datetime import date as _date
+                    week = _date.fromisoformat(raw)
+                except ValueError:
+                    self._json_status(400, {"error": "week 需 YYYY-MM-DD"})
+                    return
+            try:
+                result = rixin_calendar.write_calendar(CHIRON, week)
+            except RuntimeError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, **result})
             return
 
         if path == "/api/rixin/play":

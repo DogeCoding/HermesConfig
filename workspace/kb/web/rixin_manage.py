@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """日新管理页：本周系列 / 未安排 / 用钱摘要（OC-31）。
 
-真源：private/rixin/manage.json（不进图谱；日历写入另期）。
+真源：private/rixin/manage.json（不进图谱；日历经 rixin_calendar + EventKit CLI）。
 今日页仍读 plan.yaml；管理页只改本文件。
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import rixin_calendar
 import rixin_store
 
 TZ = timezone(timedelta(hours=8))
@@ -122,14 +123,20 @@ def save_manage(chiron: Path, data: dict) -> dict:
 def manage_bundle(chiron: Path, week_start: date | None = None) -> dict:
     data = load_manage(chiron, week_start)
     ws = week_monday(week_start)
+    preview = rixin_calendar.diff_calendar(chiron, ws)
+    sync = dict(data.get("sync") or {})
+    sync["dirty"] = bool(preview.get("dirty"))
+    sync["counts"] = preview.get("counts") or {}
     return {
         "week_start": data["week_start"],
         "updated": data.get("updated"),
         "series": data.get("series") or {},
         "unscheduled": data.get("unscheduled") or [],
-        "sync": data.get("sync") or {},
+        "sync": sync,
         "money": rixin_store.envelope_view(chiron, ws),
-        "calendar_enabled": False,
+        "calendar_enabled": bool(preview.get("calendar_enabled")),
+        "calendar_name": preview.get("calendar") or "日新",
+        "calendar_error": preview.get("cli_error"),
     }
 
 
