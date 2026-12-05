@@ -295,7 +295,12 @@
     }
 
     async function loadManage() {
-      state.manage = await api(opts.base(), `/api/rixin/manage`);
+      await loadWeek(state.anchor);
+      const week = state.anchor || (state.week && state.week.monday) || "";
+      const q = week ? `?week=${encodeURIComponent(week)}` : "";
+      const manage = await api(opts.base(), `/api/rixin/manage${q}`);
+      state.manage = manage;
+      if (manage && manage.money && state.stats) state.stats.envelopes = manage.money;
     }
 
     async function loadWeek(anchorIso) {
@@ -396,13 +401,8 @@
       const streak = st.streak ?? 0;
       const runway = st.cash && st.cash.runway_days != null ? st.cash.runway_days : null;
       const rate = st.todos ? Math.round((st.todos.rate || 0) * 100) : 0;
-      const env = st.envelopes || {};
-      const cashNow = env.cash_now != null ? env.cash_now : (st.cash && st.cash.now);
-      const envLine = env.line
-        ? `<p class="rx-env-line">${esc(env.line)}</p>`
-        : cashNow != null
-          ? `<p class="rx-env-line">现在能支配 ≈${cashNow}</p>`
-          : "";
+      const env = st.envelopes || (state.manage && state.manage.money) || {};
+      const envLine = env.line ? `<p class="rx-env-line">${esc(env.line)}</p>` : "";
       return `<div class="rx-stats">
         <div class="rx-stat"><strong data-count="${streak}">0</strong><span>连续天数</span></div>
         <div class="rx-stat"><strong>${runway == null ? "—" : `<span data-count="${runway}">0</span><em>天</em>`}</strong><span>现金跑道</span></div>
@@ -410,14 +410,6 @@
       </div>${envLine}`;
     }
 
-    function tabsHtml() {
-      const on = state.view;
-      return `<nav class="rx-tabs">
-        <button type="button" data-rx-tab="today" class="${on === "today" ? "on" : ""}">今日</button>
-        <button type="button" data-rx-tab="week" class="${on === "week" ? "on" : ""}">周历</button>
-        <button type="button" data-rx-tab="manage" class="rx-tab-manage ${on === "manage" ? "on" : ""}">管理</button>
-      </nav>`;
-    }
 
     function itemHtml(t, dateIso) {
       const badge = GRAPH_BADGE[t.graph_id] || "";
@@ -703,7 +695,7 @@
       const tracksHtml = TRACKS.map((tr) => trackHtml(tr, byTrack[tr.id] || [])).join("");
       const emptyPlan = d.in_plan
         ? ""
-        : `<div class="rx-empty">这一天不在 90 天计划内。<br/>去周历看看，或先打两个投递电话。</div>`;
+        : `<div class="rx-empty">这一天不在 90 天计划内。<br/>去侧栏「管理」看看，或先打两个投递电话。</div>`;
       const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
       const due = reviewDue();
       const backToday =
@@ -766,7 +758,6 @@
           </div>
           <img alt="日新分享卡预览" id="rx-share-img"/>
         </div>
-        ${tabsHtml()}
         <div class="rx-progress">
           <div class="rx-bar"><i style="width:${pct}%"></i></div>
           <span>今日 ${d.done} / ${d.total}</span>
@@ -882,13 +873,68 @@
           </div>
           ${statsStripHtml()}
         </header>
-        ${tabsHtml()}
         ${filterBar}
         <div class="rx-week-strip">${cells}</div>
         ${detail}
         ${reviewPanelHtml()}
         ${summary}
       </div>`;
+    }
+
+    function weekBodyHtml() {
+      const w = state.week;
+      if (!w) return `<p class="rx-hint">周览加载中…</p>`;
+      const st = state.stats || {};
+      const filter = state.weekTrackFilter;
+      const cells = (w.days || [])
+        .map((d) => {
+          const dt = parseISO(d.date);
+          const wd = WD_ZH[(dt.getDay() + 6) % 7];
+          const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+          const mood = (d.metrics || {}).mood;
+          const face = moodFace(mood);
+          const ddot = dietDot((d.metrics || {}).diet_status);
+          const tracksPresent = new Set((d.todos || []).map((t) => t.track).filter(Boolean));
+          const hasFilter = !filter || tracksPresent.has(filter);
+          const trackDots = TRACKS.map((tr) => {
+            const on = tracksPresent.has(tr.id);
+            return `<i class="rx-tdot ${tr.cls}${on ? " on" : ""}" title="${tr.zh}${on ? "" : "（无）"}"></i>`;
+          }).join("");
+          const cls = [
+            "rx-wcell",
+            d.date === w.today ? "is-today" : "",
+            d.date === state.weekSel ? "is-sel" : "",
+            d.all_done ? "is-full" : "",
+            !hasFilter ? "is-dim" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return `<button type="button" class="${cls}" data-week-day="${d.date}">
+            <span class="rx-wd">${wd}</span>
+            <strong>${dt.getDate()}</strong>
+            <span class="rx-wp">${pct}%</span>
+            <span class="rx-wdots">${trackDots}${face}${ddot}</span>
+          </button>`;
+        })
+        .join("");
+      const filterBar = `<div class="rx-week-filter">${TRACKS.map(
+        (tr) =>
+          `<button type="button" class="rx-chip${filter === tr.id ? " filled" : ""}" data-week-filter="${tr.id}">${tr.zh}</button>`
+      ).join("")}<button type="button" class="rx-chip${!filter ? " filled" : ""}" data-week-filter="">全部</button></div>`;
+      /* detail/summary/review 复用 weekHtml 内已有逻辑：简化为选中日提示 + 复盘 */
+      const sel = state.weekSel || w.today;
+      const day = (w.days || []).find((d) => d.date === sel);
+      const detail = day
+        ? `<section class="rx-mgmt-card"><h3>${esc(sel)} 预览 <button type="button" class="ghost" data-open-today="${esc(sel)}">打开今日</button></h3>
+            <p class="rx-hint">${day.done || 0}/${day.total || 0} 完成 · 双击格子也可进今日</p></section>`
+        : "";
+      return `${filterBar}
+        <div class="rx-week-navline"><button type="button" class="rx-day-nav" data-week-nav="-7">‹</button>
+          <span>${esc((w.monday || "").slice(5))} – ${esc((w.sunday || "").slice(5))}</span>
+          <button type="button" class="rx-day-nav" data-week-nav="7">›</button></div>
+        <div class="rx-week-strip">${cells}</div>
+        ${detail}
+        ${reviewPanelHtml()}`;
     }
 
     function manageHtml() {
@@ -907,16 +953,8 @@
         const items = results.length
           ? results
               .map((r) => {
-                const meta = [
-                  r.fixed ? "固定" : "",
-                  r.date || "",
-                  r.time || "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                const steps = (r.steps || [])
-                  .map((s) => `<li>${esc(s)}</li>`)
-                  .join("");
+                const meta = [r.fixed ? "固定" : "", r.date || "", r.time || ""].filter(Boolean).join(" · ");
+                const steps = (r.steps || []).map((s) => `<li>${esc(s)}</li>`).join("");
                 const acts = r.fixed
                   ? ""
                   : `<div class="rx-mgmt-acts">
@@ -953,19 +991,21 @@
         )
         .join("");
       const envRows = (money.envelopes || [])
-        .map(
-          (e) => `<div class="rx-env-cell"><span class="rx-hint">${esc(e.zh)}</span><b>${e.remaining}</b></div>`
-        )
+        .map((e) => `<div class="rx-env-cell"><span class="rx-hint">${esc(e.zh)}</span><b>${e.remaining}</b><span class="rx-hint">配 ${e.allocated}</span></div>`)
         .join("");
       return `<div class="rx-page rx-manage-page">
-        <div class="rx-hero-top"><h2>管理</h2><span class="rx-date">周起 ${esc(m.week_start || "")}</span></div>
-        ${tabsHtml()}
+        <header class="rx-hero">
+          <div class="rx-hero-top"><h2>管理</h2>
+            <span class="rx-date">周起 ${esc(m.week_start || (state.week && state.week.monday) || "")}</span>
+          </div>
+          ${statsStripHtml()}
+        </header>
         <section class="rx-mgmt-sync">
           <b>${dirty ? "未写入日历" : "网页计划"}</b>
           <span class="rx-hint">${esc(syncLabel)}</span>
           <div class="rx-mgmt-acts">
-            <button type="button" class="ghost" disabled title="确认后的下一期">预览差异</button>
-            <button type="button" class="rx-save" disabled title="确认后的下一期">写入日历</button>
+            <button type="button" class="ghost" disabled title="下一期">预览差异</button>
+            <button type="button" class="rx-save" disabled title="下一期">写入日历</button>
           </div>
         </section>
         <section class="rx-mgmt-grid">
@@ -976,18 +1016,30 @@
           ${uns || `<p class="rx-hint">飞书记下的、过期未做的会聚在这里</p>`}
         </section>
         <section class="rx-mgmt-money">
-          <div class="rx-env-cell"><span class="rx-hint">现在能支配</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
+          <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b>
+            <span class="rx-hint">账面 ≈${money.cash_now != null ? money.cash_now : "—"}</span></div>
           ${envRows}
-          <p class="rx-hint">${esc(money.line || "在下方分配信封（合计不超过可支配）")}</p>
-          <button type="button" class="ghost" data-mgmt-env>分配信封</button>
+          <p class="rx-hint">${esc(money.line || "按周设置能支配，再拆进四个信封")}</p>
+          <button type="button" class="ghost" data-mgmt-env>设置本周用钱</button>
+        </section>
+        <section class="rx-mgmt-week">
+          <h3 class="rx-mgmt-week-title">本周预览 · 复盘</h3>
+          ${weekBodyHtml()}
         </section>
       </div>`;
     }
 
     function renderHtml() {
-      if (state.view === "week") return weekHtml();
-      if (state.view === "manage") return manageHtml();
+      if (state.view === "manage" || state.view === "week") return manageHtml();
       return todayHtml();
+    }
+
+
+    async function goTodayView(ds) {
+      state.view = "today";
+      if (typeof opts.setRixinView === "function") opts.setRixinView("today");
+      await loadDay(ds || state.date || todayIso());
+      softRerender();
     }
 
     /* ---------------- 交互 ---------------- */
@@ -1436,22 +1488,7 @@
           softRerender();
         });
       });
-      root.querySelectorAll("[data-rx-tab]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const v = btn.getAttribute("data-rx-tab");
-          if (v === "week") {
-            state.view = "week";
-            await loadWeek(state.anchor);
-          } else if (v === "manage") {
-            state.view = "manage";
-            await loadManage();
-          } else {
-            state.view = "today";
-            await loadDay(state.date);
-          }
-          softRerender();
-        });
-      });
+
       root.querySelectorAll("[data-mgmt-add]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const seriesId = btn.getAttribute("data-mgmt-add") || "";
@@ -1555,9 +1592,13 @@
       root.querySelectorAll("[data-mgmt-env]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const money = (state.manage && state.manage.money) || {};
-          const cur = Object.fromEntries(
-            (money.envelopes || []).map((e) => [e.id, e.allocated || 0])
+          const weekStart = money.week_start || (state.manage && state.manage.week_start) || "";
+          const budget = prompt(
+            `本周能支配（≤账面 ${money.cash_now != null ? money.cash_now : "?"}）`,
+            String(money.budget != null ? money.budget : 0)
           );
+          if (budget == null) return;
+          const cur = Object.fromEntries((money.envelopes || []).map((e) => [e.id, e.allocated || 0]));
           const rent = prompt("房租账单信封", String(cur.rent || 0));
           if (rent == null) return;
           const living = prompt("吃饭出行信封", String(cur.living || 0));
@@ -1570,15 +1611,15 @@
             const res = await api(opts.base(), "/api/rixin/ledger/envelopes", {
               method: "POST",
               body: JSON.stringify({
+                week_start: weekStart || null,
+                budget: Number(budget) || 0,
                 allocated: {
                   rent: Number(rent) || 0,
                   living: Number(living) || 0,
                   buffer: Number(buffer) || 0,
                   optional: Number(optional) || 0,
                 },
-                next_due: (money.next_due && money.next_due.amount)
-                  ? money.next_due
-                  : { label: "房租", amount: 3100, date: "" },
+                next_due: money.next_due && money.next_due.amount ? money.next_due : undefined,
               }),
             });
             if (state.manage) state.manage.money = res.envelopes;
@@ -1599,7 +1640,9 @@
       root.querySelectorAll("[data-week-nav]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const n = Number(btn.getAttribute("data-week-nav"));
-          await loadWeek(addDays(state.anchor, n));
+          state.anchor = addDays(state.anchor, n);
+          if (state.view === "manage") await loadManage();
+          else await loadWeek(state.anchor);
           softRerender();
         });
       });
@@ -1610,9 +1653,7 @@
         });
         btn.addEventListener("dblclick", async () => {
           const ds = btn.getAttribute("data-week-day");
-          state.view = "today";
-          await loadDay(ds);
-          softRerender();
+          await goTodayView(ds);
         });
       });
       root.querySelectorAll("[data-week-filter]").forEach((btn) => {
@@ -1624,10 +1665,7 @@
       });
       root.querySelectorAll("[data-open-today]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          const ds = btn.getAttribute("data-open-today");
-          state.view = "today";
-          await loadDay(ds);
-          softRerender();
+          await goTodayView(btn.getAttribute("data-open-today"));
         });
       });
       const setPeek = (open) => {
@@ -2099,8 +2137,9 @@
         await loadDay(state.date || undefined);
       },
       async enterWeek() {
-        state.view = "week";
-        await loadWeek(state.anchor || undefined);
+        /* 兼容旧入口：并入管理 */
+        state.view = "manage";
+        await loadManage();
       },
       async enterManage() {
         state.view = "manage";

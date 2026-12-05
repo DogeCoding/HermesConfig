@@ -421,7 +421,7 @@ INDEX_HTML = """<!doctype html>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
   <link rel="stylesheet" href="__BASE__/static/app.css?v=m8"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m19"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m20"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -465,8 +465,8 @@ INDEX_HTML = """<!doctype html>
               <span>日课 · 打卡</span>
             </button>
             <button type="button" class="dim-btn" id="btn-rixin-week">
-              <strong>周历</strong>
-              <span>周视图 · 复盘</span>
+              <strong>管理</strong>
+              <span>编排 · 周览 · 复盘</span>
             </button>
           </div>
           <div class="side-section">
@@ -532,8 +532,8 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m26"></script>
-  <script src="__BASE__/static/app.js?v=m8"></script>
+  <script src="__BASE__/static/rixin.js?v=m27"></script>
+  <script src="__BASE__/static/app.js?v=m9"></script>
 </body>
 </html>
 """
@@ -944,16 +944,34 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/rixin/ledger/envelopes":
+            week_raw = payload.get("week_start")
+            week = None
+            if week_raw:
+                try:
+                    from datetime import date as _date
+                    week = _date.fromisoformat(str(week_raw)[:10])
+                except ValueError:
+                    self._json_status(400, {"error": "week_start 需 YYYY-MM-DD"})
+                    return
             try:
                 data = rixin_store.update_envelopes(
-                    CHIRON, payload.get("allocated"), payload.get("next_due"))
+                    CHIRON,
+                    payload.get("allocated"),
+                    payload.get("next_due"),
+                    week_start=week,
+                    budget=payload.get("budget"),
+                )
             except ValueError as exc:
                 self._json_status(400, {"error": str(exc)})
                 return
             except (OSError, TypeError) as exc:
                 self._json_status(500, {"error": str(exc)})
                 return
-            self._json({"ok": True, "ledger": data, "envelopes": rixin_store.envelope_view(CHIRON)})
+            self._json({
+                "ok": True,
+                "ledger": data,
+                "envelopes": rixin_store.envelope_view(CHIRON, week),
+            })
             return
 
         if path == "/api/rixin/manage/add":

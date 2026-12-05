@@ -915,18 +915,18 @@ def runway_days(chiron: Path) -> int | None:
     return max(0, round(now / burn * 30))
 
 
-def _envelope_as_of(ledger: dict) -> str:
-    env = ledger.get("envelopes") or {}
-    return str(env.get("as_of") or (ledger.get("cash") or {}).get("baseline_date") or "0000-00-00")
+def week_monday_of(d: date | None = None) -> date:
+    d = d or rixin_today()
+    return d - timedelta(days=d.weekday())
 
 
-def _spent_by_envelope(chiron: Path, as_of: str) -> dict[str, int]:
+def _spent_by_envelope_range(chiron: Path, start: date, end: date) -> dict[str, int]:
+    """统计 [start, end] 闭区间内按信封归类的支出。"""
     spent = {eid: 0 for eid in ENVELOPE_IDS}
-    log_dir = rixin_dir(chiron) / "log"
-    if not log_dir.is_dir():
-        return spent
-    for p in log_dir.glob("*.json"):
-        if p.stem < as_of:
+    for n in range((end - start).days + 1):
+        ds = (start + timedelta(days=n)).isoformat()
+        p = log_path(chiron, ds)
+        if not p.is_file():
             continue
         try:
             m = (json.loads(p.read_text(encoding="utf-8")).get("metrics") or {})
@@ -939,15 +939,54 @@ def _spent_by_envelope(chiron: Path, as_of: str) -> dict[str, int]:
     return spent
 
 
+def _week_envelope_row(ledger: dict, week_start: date) -> dict:
+    env = ledger.setdefault("envelopes", {})
+    weeks = env.setdefault("weeks", {})
+    key = week_start.isoformat()
+    row = weeks.get(key)
+    if isinstance(row, dict):
+        return row
+    # 兼容旧版扁平 allocated → 迁入本周一次
+    legacy = env.get("allocated")
+    if isinstance(legacy, dict) and any(int(legacy.get(e) or 0) for e in ENVELOPE_IDS):
+        row = {
+            "budget": sum(max(0, int(legacy.get(e) or 0)) for e in ENVELOPE_IDS),
+            "allocated": {e: max(0, int(legacy.get(e) or 0)) for e in ENVELOPE_IDS},
+        }
+        weeks[key] = row
+        env.pop("allocated", None)
+        env.pop("as_of", None)
+        return row
+    row = {"budget": 0, "allocated": {e: 0 for e in ENVELOPE_IDS}}
+    weeks[key] = row
+    return row
+
+
 def update_envelopes(
     chiron: Path,
     allocated: dict | None,
     next_due: dict | None = None,
+    *,
+    week_start: date | str | None = None,
+    budget: int | None = None,
 ) -> dict:
-    """写入信封配额；总和不得超过当前可支配现金。未到账收入不计入。"""
+    """按周写入「能支配」预算与四信封；信封合计 ≤ 本周预算 ≤ 账面可支配。"""
     ledger = load_ledger(chiron)
     now_cash, _ = cash_now(chiron)
+    if isinstance(week_start, str) and week_start:
+        ws = date.fromisoformat(week_start)
+    elif isinstance(week_start, date):
+        ws = week_start
+    else:
+        ws = week_monday_of()
+    ws = week_monday_of(ws)
     env = ledger.setdefault("envelopes", {})
+    row = _week_envelope_row(ledger, ws)
+    if budget is not None:
+        b = max(0, int(budget))
+        if b > now_cash:
+            raise ValueError(f"本周能支配 {b} 超过账面可支配 {now_cash}；未到账的钱不能分")
+        row["budget"] = b
     if allocated is not None:
         clean: dict[str, int] = {}
         total = 0
@@ -955,10 +994,17 @@ def update_envelopes(
             v = max(0, int((allocated or {}).get(eid) or 0))
             clean[eid] = v
             total += v
-        if total > now_cash:
-            raise ValueError(f"信封合计 {total} 超过可支配 {now_cash}；未到账的钱不能分")
-        env["allocated"] = clean
-        env["as_of"] = date.today().isoformat()
+        cap = int(row.get("budget") or 0)
+        if cap <= 0 and total > 0:
+            # 未设预算时，用信封合计当本周预算（仍受账面约束）
+            if total > now_cash:
+                raise ValueError(f"信封合计 {total} 超过账面可支配 {now_cash}")
+            row["budget"] = total
+            cap = total
+        if total > cap:
+            raise ValueError(f"信封合计 {total} 超过本周能支配 {cap}")
+        row["allocated"] = clean
+    env.setdefault("weeks", {})[ws.isoformat()] = row
     if next_due is not None:
         label = str(next_due.get("label") or "").strip()[:40]
         amount = max(0, int(next_due.get("amount") or 0))
@@ -967,20 +1013,29 @@ def update_envelopes(
     return save_ledger(chiron, ledger)
 
 
-def envelope_view(chiron: Path) -> dict:
-    """可支配余额 + 四信封剩余 + 离下一笔应付差额。"""
+def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
+    """本周能支配 + 四信封剩余（支出按自然周统计）+ 离下一笔应付差额。"""
     ledger = load_ledger(chiron)
     now_cash, burn = cash_now(chiron)
-    env = ledger.get("envelopes") or {}
-    allocated = env.get("allocated") or {}
-    as_of = _envelope_as_of(ledger)
-    spent = _spent_by_envelope(chiron, as_of)
+    if isinstance(week_start, str) and week_start:
+        ws = week_monday_of(date.fromisoformat(week_start))
+    elif isinstance(week_start, date):
+        ws = week_monday_of(week_start)
+    else:
+        ws = week_monday_of()
+    we = ws + timedelta(days=6)
+    row = _week_envelope_row(ledger, ws)
+    budget = max(0, int(row.get("budget") or 0))
+    allocated = row.get("allocated") or {}
+    spent = _spent_by_envelope_range(chiron, ws, we)
     envelopes = []
     allocated_sum = 0
+    spent_sum = 0
     for eid in ENVELOPE_IDS:
         alloc = max(0, int(allocated.get(eid) or 0))
         allocated_sum += alloc
         use = int(spent.get(eid) or 0)
+        spent_sum += use
         envelopes.append({
             "id": eid,
             "zh": ENVELOPE_ZH[eid],
@@ -988,16 +1043,27 @@ def envelope_view(chiron: Path) -> dict:
             "spent": use,
             "remaining": alloc - use,
         })
-    next_due = env.get("next_due") or {}
+    next_due = (ledger.get("envelopes") or {}).get("next_due") or {}
     due_amt = max(0, int(next_due.get("amount") or 0))
     gap = max(0, due_amt - now_cash) if due_amt else 0
+    week_left = budget - spent_sum if budget else None
+    if budget > 0:
+        line = f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left}"
+    else:
+        line = "本周能支配未设 · 去管理页按周分配"
+    if due_amt:
+        line += f"；离{next_due.get('label') or '下一笔应付'}还差 {gap}"
     return {
+        "week_start": ws.isoformat(),
+        "week_end": we.isoformat(),
         "cash_now": now_cash,
+        "budget": budget,
+        "spent_sum": spent_sum,
+        "week_remaining": week_left,
         "monthly_burn": burn,
         "runway_days": runway_days(chiron),
         "allocated_sum": allocated_sum,
-        "unallocated": now_cash - allocated_sum,
-        "as_of": as_of if allocated else None,
+        "unallocated": max(0, budget - allocated_sum) if budget else now_cash - allocated_sum,
         "envelopes": envelopes,
         "next_due": {
             "label": next_due.get("label") or "",
@@ -1005,10 +1071,7 @@ def envelope_view(chiron: Path) -> dict:
             "date": next_due.get("date"),
             "gap": gap,
         },
-        "line": (
-            f"现在能支配 ≈{now_cash}"
-            + (f"；离{next_due.get('label') or '下一笔应付'}还差 {gap}" if due_amt else "")
-        ),
+        "line": line,
     }
 
 

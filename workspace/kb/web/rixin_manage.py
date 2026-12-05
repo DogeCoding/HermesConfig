@@ -121,13 +121,14 @@ def save_manage(chiron: Path, data: dict) -> dict:
 
 def manage_bundle(chiron: Path, week_start: date | None = None) -> dict:
     data = load_manage(chiron, week_start)
+    ws = week_monday(week_start)
     return {
         "week_start": data["week_start"],
         "updated": data.get("updated"),
         "series": data.get("series") or {},
         "unscheduled": data.get("unscheduled") or [],
         "sync": data.get("sync") or {},
-        "money": rixin_store.envelope_view(chiron),
+        "money": rixin_store.envelope_view(chiron, ws),
         "calendar_enabled": False,
     }
 
