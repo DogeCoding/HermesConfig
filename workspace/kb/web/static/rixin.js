@@ -401,14 +401,21 @@
       const streak = st.streak ?? 0;
       const runway = st.cash && st.cash.runway_days != null ? st.cash.runway_days : null;
       const rate = st.todos ? Math.round((st.todos.rate || 0) * 100) : 0;
-      const env = st.envelopes || (state.manage && state.manage.money) || {};
-      const envLine = env.line ? `<p class="rx-env-line">${esc(env.line)}</p>` : "";
       return `<div class="rx-stats">
         <div class="rx-stat"><strong data-count="${streak}">0</strong><span>连续天数</span></div>
         <div class="rx-stat"><strong>${runway == null ? "—" : `<span data-count="${runway}">0</span><em>天</em>`}</strong><span>现金跑道</span></div>
         <div class="rx-stat"><strong><span data-count="${rate}">0</span><em>%</em></strong><span>本周完成</span></div>
-      </div>${envLine}`;
+      </div>`;
     }
+
+    function tabsHtml() {
+      const on = state.view === "week" ? "week" : "today";
+      return `<nav class="rx-tabs">
+        <button type="button" data-rx-tab="today" class="${on === "today" ? "on" : ""}">今日</button>
+        <button type="button" data-rx-tab="week" class="${on === "week" ? "on" : ""}">周历</button>
+      </nav>`;
+    }
+
 
 
     function itemHtml(t, dateIso) {
@@ -695,7 +702,7 @@
       const tracksHtml = TRACKS.map((tr) => trackHtml(tr, byTrack[tr.id] || [])).join("");
       const emptyPlan = d.in_plan
         ? ""
-        : `<div class="rx-empty">这一天不在 90 天计划内。<br/>去侧栏「管理」看看，或先打两个投递电话。</div>`;
+        : `<div class="rx-empty">这一天不在 90 天计划内。<br/>去周历看看，或先打两个投递电话。</div>`;
       const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
       const due = reviewDue();
       const backToday =
@@ -735,12 +742,6 @@
           ? `<div class="rx-hist-banner" role="status">学习已顺延 ${d.skill_slide_days} 天 · 今日课表对齐 ${esc(d.skill_source_date)}（不叠新课）</div>`
           : "";
       return `<div class="rx-page${state.peekOpen ? " peek-open" : ""}">
-        <form id="rx-capture" class="rx-evening">
-          <label for="rx-capture-text">记一下</label>
-          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="今天发生了什么？"></textarea>
-          <button class="rx-save" type="submit">保存到周复盘</button>
-          <span role="status"></span>
-        </form>
         <header class="rx-hero">
           <div class="rx-hero-top">
             <h2>日新</h2>
@@ -758,6 +759,7 @@
           </div>
           <img alt="日新分享卡预览" id="rx-share-img"/>
         </div>
+        ${tabsHtml()}
         <div class="rx-progress">
           <div class="rx-bar"><i style="width:${pct}%"></i></div>
           <span>今日 ${d.done} / ${d.total}</span>
@@ -873,9 +875,16 @@
           </div>
           ${statsStripHtml()}
         </header>
+        ${tabsHtml()}
         ${filterBar}
         <div class="rx-week-strip">${cells}</div>
         ${detail}
+        <form id="rx-capture" class="rx-evening" style="margin:0.75rem 0">
+          <label for="rx-capture-text">记一下</label>
+          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="今天发生了什么？"></textarea>
+          <button class="rx-save" type="submit">保存到周复盘</button>
+          <span role="status"></span>
+        </form>
         ${reviewPanelHtml()}
         ${summary}
       </div>`;
@@ -1030,9 +1039,9 @@
     }
 
     function renderHtml() {
-      if (state.view === "manage" || state.view === "week") return manageHtml();
-      return todayHtml();
+      return state.view === "week" ? weekHtml() : todayHtml();
     }
+
 
 
     async function goTodayView(ds) {
@@ -1630,6 +1639,21 @@
           }
         });
       });
+      root.querySelectorAll("[data-rx-tab]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const v = btn.getAttribute("data-rx-tab");
+          if (v === "week") {
+            state.view = "week";
+            if (typeof opts.setRixinView === "function") opts.setRixinView("week");
+            await loadWeek(state.anchor);
+          } else {
+            state.view = "today";
+            if (typeof opts.setRixinView === "function") opts.setRixinView("today");
+            await loadDay(state.date);
+          }
+          softRerender();
+        });
+      });
       root.querySelectorAll("[data-day-nav]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const n = Number(btn.getAttribute("data-day-nav"));
@@ -2137,13 +2161,8 @@
         await loadDay(state.date || undefined);
       },
       async enterWeek() {
-        /* 兼容旧入口：并入管理 */
-        state.view = "manage";
-        await loadManage();
-      },
-      async enterManage() {
-        state.view = "manage";
-        await loadManage();
+        state.view = "week";
+        await loadWeek(state.anchor || undefined);
       },
     };
   }

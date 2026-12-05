@@ -140,8 +140,7 @@
 
   function enterRixin(view) {
     state.rixinMode = true;
-    /* week 旧链兼容 → 管理 */
-    state.rixinView = (view === "week" || view === "manage") ? "manage" : "today";
+    state.rixinView = view === "week" ? "week" : "today";
     state.settingsMode = false;
     state.practiceMode = false;
     state.pickingDim = null;
@@ -153,11 +152,12 @@
     state.q = "";
     revealMainAfterNav();
     const boot =
-      state.rixinView === "manage" ? rixinCtrl.enterManage() : rixinCtrl.enterToday();
+      state.rixinView === "week" ? rixinCtrl.enterWeek() : rixinCtrl.enterToday();
     Promise.resolve(boot).then(() => render()).catch((err) => {
       $("#main").innerHTML = `<div class="empty">日新加载失败：${esc(err.message || err)}</div>`;
     });
   }
+
 
   function enterSettings() {
     state.settingsMode = true;
@@ -669,7 +669,7 @@
   function setHash() {
     const p = new URLSearchParams();
     if (state.settingsMode) p.set("mode", "settings");
-    else if (state.rixinMode) p.set("mode", state.rixinView === "manage" ? "rixin-manage" : "rixin");
+    else if (state.rixinMode) p.set("mode", state.rixinView === "week" ? "rixin-week" : "rixin");
     else if (state.practiceMode) p.set("mode", "practice");
     if (state.unitId) p.set("u", state.unitId);
     if (state.pickingDim) p.set("pick", state.pickingDim);
@@ -698,7 +698,8 @@
     if (!_mode && location.pathname.endsWith("/today")) _mode = "rixin";
     if (_mode === "learn" || _mode === "learn-review") _mode = "rixin";
     state.rixinMode = _mode === "rixin" || _mode === "rixin-week" || _mode === "rixin-manage";
-    state.rixinView = (_mode === "rixin-week" || _mode === "rixin-manage") ? "manage" : "today";
+    /* 旧 rixin-manage 链暂时回到周历，待重新设计管理入口 */
+    state.rixinView = (_mode === "rixin-week" || _mode === "rixin-manage") ? "week" : "today";
     state.practiceMode = p.get("mode") === "practice";
     state.graphId = p.get("graph");
     state.graphPath = (p.get("gpath") || "").split(",").filter(Boolean);
@@ -1092,7 +1093,7 @@
 
   function mode() {
     if (state.settingsMode) return "settings";
-    if (state.rixinMode) return state.rixinView === "manage" ? "rixin-manage" : "rixin";
+    if (state.rixinMode) return state.rixinView === "week" ? "rixin-week" : "rixin";
     if (state.unitId) return "detail";
     // 选维度分类优先于图谱，否则点侧栏会卡在 graph 页
     if (state.pickingGraphs) return "graph-catalog";
@@ -1284,7 +1285,7 @@
     }
     if (state.rixinMode) {
       el.innerHTML = `<button type="button" data-nav="home">编年</button><span class="sep">/</span><span>日新 · ${
-        state.rixinView === "manage" ? "管理" : "今日"
+        state.rixinView === "week" ? "周历" : "今日"
       }</span>`;
       el.querySelectorAll("[data-nav]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -2196,8 +2197,8 @@
       if (el) el.classList.toggle("active", !!on);
     };
     set("#btn-practice", state.practiceMode);
-    set("#btn-rixin-today", state.rixinMode && state.rixinView !== "manage");
-    set("#btn-rixin-week", state.rixinMode && state.rixinView === "manage");
+    set("#btn-rixin-today", state.rixinMode && state.rixinView !== "week");
+    set("#btn-rixin-week", state.rixinMode && state.rixinView === "week");
     set("#btn-settings", state.settingsMode);
   }
 
@@ -2235,7 +2236,7 @@
     });
     $("#btn-rixin-week")?.addEventListener("click", () => {
       if (!rixinCtrl) return;
-      enterRixin("manage");
+      enterRixin("week");
     });
     $("#backdrop")?.addEventListener("click", () => setSidebarCollapsed(true));
     $("#q")?.addEventListener("input", (e) => {
@@ -2278,7 +2279,7 @@
       base: () => state.base,
       rerender: () => render(),
       setRixinView: (v) => {
-        state.rixinView = v === "manage" ? "manage" : "today";
+        state.rixinView = v === "week" ? "week" : "today";
       },
       openUnit: (uid) => {
         if (uid) openUnit(uid);
@@ -2338,7 +2339,7 @@
 
     if (state.rixinMode && rixinCtrl) {
       const bootR =
-        state.rixinView === "manage" ? rixinCtrl.enterManage() : rixinCtrl.enterToday();
+        state.rixinView === "week" ? rixinCtrl.enterWeek() : rixinCtrl.enterToday();
       bootR.then(() => render()).catch((err) => {
         $("#main").innerHTML = `<div class="empty">日新加载失败：${esc(err.message || err)}</div>`;
       });
