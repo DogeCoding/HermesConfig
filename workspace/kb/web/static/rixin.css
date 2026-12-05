@@ -95,6 +95,28 @@
 .rx-progress .rx-bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .rx-progress .rx-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.25s ease; }
 .rx-progress > span { font-size: 0.78rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rx-add-todo {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-dim);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rx-add-todo:hover { border-color: var(--accent); color: var(--accent); }
+.rx-skill-skip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-dim);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rx-skill-skip:hover { border-color: var(--accent); color: var(--accent); }
 
 .rx-empty {
   margin-top: 1rem;
@@ -106,6 +128,17 @@
   text-align: center;
   line-height: 1.6;
   background: var(--surface-muted);
+}
+
+.rx-hist-banner {
+  margin: 0.55rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-muted, var(--bg)));
+  color: var(--ink-dim);
+  font-size: 0.78rem;
+  line-height: 1.45;
 }
 
 /* —— 五轨道清单：hairline —— */
@@ -152,11 +185,29 @@
 }
 .rx-check:active { transform: scale(0.88); }
 .rx-item.done .rx-check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); animation: rx-pop 0.32s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.rx-item.deferred .rx-check {
+  background: transparent; border-color: var(--ink-faint); color: var(--ink-dim);
+  font-size: 0.78rem; cursor: default; opacity: 0.85;
+}
+.rx-item.deferred .rx-title { color: var(--ink-faint); font-style: italic; }
 @keyframes rx-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 .rx-title { font-size: 0.92rem; line-height: 1.35; transition: color 0.3s ease; }
 .rx-item { transition: background 0.15s ease; border-radius: 6px; }
 .rx-item:active { background: var(--surface-muted); }
 .rx-item.done .rx-title { text-decoration: line-through; color: var(--ink-faint); }
+.rx-todo-act {
+  margin-top: 0.45rem; padding-top: 0.4rem;
+  border-top: 1px dashed var(--line);
+  display: flex; flex-direction: column; gap: 0.35rem;
+}
+.rx-todo-act .rx-ev-row { margin: 0; gap: 0.4rem; flex-wrap: wrap; }
+.rx-defer-btn {
+  align-self: flex-start;
+  font-size: 0.72rem; padding: 0.28rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink-dim); cursor: pointer;
+}
+.rx-defer-btn:active { background: var(--surface-muted); }
 /* 轨道全部完成：quota 点亮 */
 .rx-track.all-done .rx-quota { color: var(--accent); font-weight: 600; }
 .rx-track.all-done .rx-quota::after { content: " ✓"; }
@@ -212,6 +263,8 @@
 .rx-item.open .rx-card-sum { opacity: 1; transform: none; }
 .rx-card-sum .rx-sum-title { color: var(--ink); font-weight: 600; font-size: 0.8rem; }
 .rx-card-sum .rx-sum-path { font-size: 0.66rem; color: var(--ink-faint); font-weight: 400; }
+.rx-card-sum .rx-notes-body { line-height: 1.45; word-break: break-word; }
+.rx-card-sum .rx-note-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .rx-card-sum .rx-open-card {
   display: inline-flex; align-items: center; gap: 0.2rem;
   white-space: nowrap;
@@ -1010,4 +1063,85 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rx-peek, .rx-peek-backdrop { transition: none; }
+}
+
+/* —— 周复盘规则引擎面板 —— */
+.rx-review-panel { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.rx-review-panel > h3 { font-family: var(--font-display); font-size: 1.05rem; margin: 0 0 0.25rem; }
+.rx-review-panel > h3 span { font-family: var(--font-ui); font-weight: 400; font-size: 0.68rem; color: var(--ink-faint); margin-left: 0.35rem; }
+.rx-review-panel h4 { font-size: 0.78rem; margin: 0.85rem 0 0.4rem; color: var(--ink-dim); letter-spacing: 0.04em; }
+.rx-rq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.rx-rq { font-size: 0.82rem; line-height: 1.45; padding: 0.45rem 0.55rem; border-left: 2px solid var(--line); background: var(--surface-muted); border-radius: 0 6px 6px 0; }
+.rx-rq.crit { border-left-color: var(--accent); }
+.rx-rq.warn { border-left-color: var(--ink-dim); }
+.rx-rq-tag {
+  display: inline-block; font-size: 0.62rem; margin-right: 0.4rem;
+  padding: 0.05rem 0.35rem; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-faint);
+  vertical-align: 0.05rem;
+}
+.rx-rq.crit .rx-rq-tag { border-color: var(--accent); color: var(--accent); }
+.rx-wow-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.rx-wow-chip {
+  font-size: 0.7rem; padding: 0.22rem 0.5rem; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--ink-dim); background: var(--surface);
+}
+.rx-self-block label {
+  display: flex; flex-direction: column; gap: 0.25rem;
+  font-size: 0.72rem; color: var(--ink-faint); margin-bottom: 0.45rem;
+}
+.rx-self-block textarea {
+  font-family: var(--font-ui); font-size: 0.85rem; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 0.55rem;
+  background: var(--surface-input, var(--surface)); resize: vertical; min-height: 2.6rem;
+}
+.rx-prop-block { display: flex; flex-direction: column; gap: 0.45rem; }
+.rx-prop {
+  display: flex; gap: 0.5rem; align-items: flex-start;
+  font-size: 0.8rem; line-height: 1.4; padding: 0.4rem 0.2rem;
+}
+.rx-prop input { margin-top: 0.2rem; }
+.rx-prop strong { display: block; color: var(--ink); font-weight: 600; }
+.rx-prop em { display: block; font-style: normal; font-size: 0.7rem; color: var(--ink-faint); margin-top: 0.15rem; }
+.rx-prop.applied { opacity: 0.55; }
+
+/* —— 管理页（桌面宽；手机仍可用但以今日为主） —— */
+.rx-env-line { margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--ink-dim); }
+.rx-manage-page { max-width: 56rem; }
+.rx-mgmt-sync {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+  padding: 0.65rem 0; border-bottom: 1px solid var(--line);
+}
+.rx-mgmt-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+@media (min-width: 960px) {
+  .rx-mgmt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.rx-mgmt-card {
+  border: 1px solid var(--line); border-radius: 0.55rem; padding: 0.65rem 0.75rem;
+  margin-top: 0.75rem;
+}
+.rx-mgmt-card h3 {
+  margin: 0 0 0.45rem; font-size: 0.92rem; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;
+}
+.rx-mgmt-item { border-top: 1px solid var(--line); padding: 0.4rem 0; }
+.rx-mgmt-item strong { display: block; }
+.rx-mgmt-steps { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.78rem; color: var(--ink-dim); }
+.rx-mgmt-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.rx-mgmt-acts .ghost, .rx-mgmt-card .ghost, .rx-mgmt-money .ghost {
+  background: transparent; color: var(--ink); border: 1px solid var(--line);
+  border-radius: 0.4rem; padding: 0.2rem 0.5rem; font: inherit; font-size: 0.75rem; cursor: pointer;
+}
+.rx-mgmt-money {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem;
+  margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid var(--line);
+}
+@media (min-width: 800px) {
+  .rx-mgmt-money { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.rx-env-cell { padding: 0.35rem 0.45rem; background: color-mix(in srgb, var(--panel, transparent) 80%, transparent); border-radius: 0.4rem; }
+.rx-env-cell b { display: block; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .rx-tab-manage { opacity: 0.7; }
 }

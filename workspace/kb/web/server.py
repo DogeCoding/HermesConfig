@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import rixin_store
 import rixin_extra
+import rixin_inbox
+import rixin_manage
 
 CHIRON = Path(
     os.environ.get("CHIRON_ROOT", os.environ.get("KB_ROOT", Path.home() / "Data/Chiron"))
@@ -419,7 +421,7 @@ INDEX_HTML = """<!doctype html>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
   <link rel="stylesheet" href="__BASE__/static/app.css?v=m8"/>
-  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m14"/>
+  <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m19"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
@@ -529,8 +531,8 @@ INDEX_HTML = """<!doctype html>
   <!-- mermaid(~2.5MB)/highlight 按需加载：手机 Tailscale 中继时首屏不再卡十几秒 -->
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
-  <script src="__BASE__/static/rixin-share.js?v=m7"></script>
-  <script src="__BASE__/static/rixin.js?v=m18"></script>
+  <script src="__BASE__/static/rixin-share.js?v=m8"></script>
+  <script src="__BASE__/static/rixin.js?v=m26"></script>
   <script src="__BASE__/static/app.js?v=m8"></script>
 </body>
 </html>
@@ -579,8 +581,10 @@ class Handler(BaseHTTPRequestHandler):
             self.code_prefix = f"/c/{parts[1]}"
             path = "/" + "/".join(parts[2:]) if len(parts) > 2 else "/"
 
-        if path in ("/", "/index.html", ""):
+        if path in ("/", "/index.html", "/today", ""):
             html = INDEX_HTML.replace("__BASE__", self.code_prefix or "")
+            if path == "/today":
+                html = html.replace("static/manifest.webmanifest", "static/rixin.webmanifest")
             self._bytes(html.encode("utf-8"), "text/html; charset=utf-8")
             return
 
@@ -635,10 +639,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/rixin/today":
             qs = parse_qs(parsed.query or "")
             raw_d = (qs.get("date") or [None])[0]
-            from datetime import date as _date
-
-            ds = raw_d or _date.today().isoformat()
-            self._json(rixin_store.enrich_day(CHIRON, ds))
+            ds = raw_d or rixin_store.rixin_today().isoformat()
+            day = rixin_store.enrich_day(CHIRON, ds)
+            day["rixin_today"] = rixin_store.rixin_today().isoformat()
+            day["day_rollover_hour"] = rixin_store.DAY_ROLLOVER_HOUR
+            self._json(day)
             return
         if path == "/api/rixin/week":
             qs = parse_qs(parsed.query or "")
@@ -661,8 +666,38 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/rixin/milestones":
             self._json(rixin_store.milestones(CHIRON))
             return
+        if path == "/api/rixin/review":
+            qs = parse_qs(parsed.query or "")
+            raw_d = (qs.get("anchor") or [""])[0]
+            from datetime import date as _date
+            anchor = None
+            if raw_d:
+                try:
+                    anchor = _date.fromisoformat(raw_d)
+                except ValueError:
+                    self._json_status(400, {"error": "anchor 需 YYYY-MM-DD"})
+                    return
+            review = rixin_store.get_week_review(CHIRON, anchor)
+            review["captures"] = rixin_inbox.week_captures(CHIRON, review["monday"]) if self._creds() else []
+            self._json(review)
+            return
         if path == "/api/rixin/ledger":
-            self._json(rixin_store.load_ledger(CHIRON))
+            ledger = rixin_store.load_ledger(CHIRON)
+            ledger["envelopes_view"] = rixin_store.envelope_view(CHIRON)
+            self._json(ledger)
+            return
+        if path == "/api/rixin/manage":
+            qs = parse_qs(parsed.query or "")
+            raw = (qs.get("week") or [None])[0]
+            week = None
+            if raw:
+                try:
+                    from datetime import date as _date
+                    week = _date.fromisoformat(raw)
+                except ValueError:
+                    self._json_status(400, {"error": "week 需 YYYY-MM-DD"})
+                    return
+            self._json(rixin_manage.manage_bundle(CHIRON, week))
             return
         if path == "/api/rixin/play":
             qs = parse_qs(parsed.query or "")
@@ -732,6 +767,21 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         # —— 日新 RIXIN ——
+        if path == "/api/rixin/capture":
+            if not self._creds():
+                self.send_error(403)
+                return
+            if not isinstance(payload, dict):
+                self._json_status(400, {"error": "无效的记录"})
+                return
+            try:
+                record_id = rixin_inbox.capture(CHIRON, payload.get("text"), payload.get("id"))
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            self._json({"ok": True, "id": record_id})
+            return
+
         if path == "/api/rixin/todo":
             ds = (payload.get("date") or "").strip()
             tid = (payload.get("todo_id") or "").strip()
@@ -741,6 +791,104 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 data = rixin_store.set_todo_done(CHIRON, ds, tid, done)
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "log": data,
+                        "day": rixin_store.enrich_day(CHIRON, ds)})
+            return
+
+        if path == "/api/rixin/todo-add":
+            ds = (payload.get("date") or "").strip()
+            title = (payload.get("title") or "").strip()
+            if not ds or not title:
+                self._json_status(400, {"error": "需要 date 与 title"})
+                return
+            try:
+                data = rixin_store.add_extra_todo(
+                    CHIRON,
+                    ds,
+                    title=title,
+                    track=(payload.get("track") or "admin"),
+                    kind=(payload.get("kind") or "errand"),
+                    estimate_min=payload.get("estimate_min") or 30,
+                    notes=(payload.get("notes") or ""),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "log": data,
+                        "day": rixin_store.enrich_day(CHIRON, ds)})
+            return
+
+        if path == "/api/rixin/todo-remove":
+            ds = (payload.get("date") or "").strip()
+            tid = (payload.get("todo_id") or "").strip()
+            if not ds or not tid:
+                self._json_status(400, {"error": "需要 date 与 todo_id"})
+                return
+            try:
+                data = rixin_store.remove_extra_todo(CHIRON, ds, tid)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "log": data,
+                        "day": rixin_store.enrich_day(CHIRON, ds)})
+            return
+
+        if path == "/api/rixin/wake":
+            ds = (payload.get("date") or "").strip()
+            tid = (payload.get("todo_id") or "").strip()
+            wake = (payload.get("wake") or "").strip()
+            if not ds or not tid or not wake:
+                self._json_status(400, {"error": "需要 date、todo_id 与 wake"})
+                return
+            try:
+                data = rixin_store.complete_wake_actual(CHIRON, ds, tid, wake)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "log": data,
+                        "day": rixin_store.enrich_day(CHIRON, ds)})
+            return
+
+        if path == "/api/rixin/defer":
+            ds = (payload.get("date") or "").strip()
+            tid = (payload.get("todo_id") or "").strip()
+            if not ds or not tid:
+                self._json_status(400, {"error": "需要 date 与 todo_id"})
+                return
+            try:
+                data = rixin_store.defer_todo(CHIRON, ds, tid)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "log": data,
+                        "day": rixin_store.enrich_day(CHIRON, ds)})
+            return
+
+        if path == "/api/rixin/skill-skip":
+            ds = (payload.get("date") or "").strip()
+            if not ds:
+                self._json_status(400, {"error": "需要 date"})
+                return
+            try:
+                data = rixin_store.skip_skill_day(CHIRON, ds)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
             except OSError as exc:
                 self._json_status(500, {"error": str(exc)})
                 return
@@ -792,7 +940,79 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError) as exc:
                 self._json_status(500, {"error": str(exc)})
                 return
-            self._json({"ok": True, "ledger": data})
+            self._json({"ok": True, "ledger": data, "envelopes": rixin_store.envelope_view(CHIRON)})
+            return
+
+        if path == "/api/rixin/ledger/envelopes":
+            try:
+                data = rixin_store.update_envelopes(
+                    CHIRON, payload.get("allocated"), payload.get("next_due"))
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except (OSError, TypeError) as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "ledger": data, "envelopes": rixin_store.envelope_view(CHIRON)})
+            return
+
+        if path == "/api/rixin/manage/add":
+            title = (payload.get("title") or "").strip()
+            series_id = payload.get("series_id")
+            if series_id == "":
+                series_id = None
+            try:
+                bundle = rixin_manage.add_result(
+                    CHIRON,
+                    series_id=series_id,
+                    title=title,
+                    date_s=payload.get("date"),
+                    time_s=payload.get("time"),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/reschedule":
+            item_id = (payload.get("item_id") or "").strip()
+            if not item_id:
+                self._json_status(400, {"error": "需要 item_id"})
+                return
+            try:
+                bundle = rixin_manage.reschedule_result(
+                    CHIRON,
+                    item_id=item_id,
+                    date_s=payload.get("date"),
+                    time_s=payload.get("time"),
+                    series_id=payload.get("series_id"),
+                    abandon=bool(payload.get("abandon")),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/step":
+            item_id = (payload.get("item_id") or "").strip()
+            step = (payload.get("step") or "").strip()
+            try:
+                bundle = rixin_manage.add_step(CHIRON, item_id=item_id, step=step)
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
             return
 
         if path == "/api/rixin/play":
@@ -874,6 +1094,54 @@ class Handler(BaseHTTPRequestHandler):
                 self._json_status(500, {"error": str(exc)})
                 return
             self._json({"ok": True, **meta})
+            return
+
+        if path == "/api/rixin/review-self":
+            raw_d = (payload.get("anchor") or "").strip()
+            from datetime import date as _date
+
+            anchor = None
+            if raw_d:
+                try:
+                    anchor = _date.fromisoformat(raw_d)
+                except ValueError:
+                    self._json_status(400, {"error": "anchor 需为 YYYY-MM-DD"})
+                    return
+            try:
+                data = rixin_store.save_review_self(
+                    CHIRON,
+                    anchor,
+                    payload.get("progress") or "",
+                    payload.get("blocker") or "",
+                    payload.get("next") or "",
+                )
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "review": data})
+            return
+
+        if path == "/api/rixin/review-apply":
+            raw_d = (payload.get("anchor") or "").strip()
+            from datetime import date as _date
+
+            anchor = None
+            if raw_d:
+                try:
+                    anchor = _date.fromisoformat(raw_d)
+                except ValueError:
+                    self._json_status(400, {"error": "anchor 需为 YYYY-MM-DD"})
+                    return
+            ids = payload.get("proposal_ids") or []
+            if not isinstance(ids, list) or not ids:
+                self._json_status(400, {"error": "需要 proposal_ids 非空数组"})
+                return
+            try:
+                data = rixin_store.apply_review_proposals(CHIRON, anchor, [str(x) for x in ids])
+            except (ValueError, OSError) as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            self._json({"ok": True, "review": data})
             return
 
         if path != "/api/review":

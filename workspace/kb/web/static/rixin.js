@@ -195,6 +195,17 @@
       .replace(/"/g, "&quot;");
   }
 
+  /** 摘要：转义后把 http(s) 链成可点链接，换行保留 */
+  function notesHtml(s) {
+    const raw = String(s ?? "");
+    if (!raw) return "";
+    const linked = esc(raw).replace(
+      /https?:\/\/[^\s<&]+/g,
+      (u) => `<a class="rx-note-link" href="${u}" target="_blank" rel="noopener">${u}</a>`
+    );
+    return linked.replace(/\n/g, "<br>");
+  }
+
   function parseISO(d) {
     const [y, m, day] = d.split("-").map(Number);
     return new Date(y, m - 1, day);
@@ -209,8 +220,14 @@
     return `${y}-${m}-${d}`;
   }
 
+  /* 与后端 rixin_today 一致：本地 06:00 前仍算前一日（深夜结算） */
+  const DAY_ROLLOVER_HOUR = 6;
+
   function todayIso() {
     const dt = new Date();
+    if (dt.getHours() < DAY_ROLLOVER_HOUR) {
+      dt.setDate(dt.getDate() - 1);
+    }
     const y = dt.getFullYear();
     const m = String(dt.getMonth() + 1).padStart(2, "0");
     const d = String(dt.getDate()).padStart(2, "0");
@@ -230,6 +247,7 @@
       weekSel: null,       // 周历选中日期
       savedHint: "",
       draftPath: "",
+      review: null, // /api/rixin/review 结构化周复盘
       peekOpen: false, // 布局 E：今日回顾侧滑
       peekScrollTop: 0, // 侧滑内操作 rerender 后恢复滚动，避免弹回顶端
       eveningOpen: (() => {
@@ -240,7 +258,28 @@
         }
       })(),
       weekTrackFilter: null, // 周历五轨筛选：null=全部，或 track id
+      /* TODO 抽屉展开态：date → { todoId: true }；softRerender 后按此恢复，避免勾选/延后把抽屉合上 */
+      todoOpen: {},
+      manage: null, // /api/rixin/manage
     };
+
+    function todoOpenMap(dateIso) {
+      const ds = dateIso || (state.day && state.day.date) || state.date || "";
+      if (!ds) return {};
+      if (!state.todoOpen[ds]) state.todoOpen[ds] = {};
+      return state.todoOpen[ds];
+    }
+
+    function setTodoOpen(dateIso, todoId, open, sameTrackIds) {
+      const map = todoOpenMap(dateIso);
+      if (open && Array.isArray(sameTrackIds)) {
+        sameTrackIds.forEach((id) => {
+          if (id !== todoId) delete map[id];
+        });
+      }
+      if (open) map[todoId] = true;
+      else delete map[todoId];
+    }
 
     async function loadDay(dateIso) {
       const ds = dateIso || state.date || todayIso();
@@ -255,19 +294,99 @@
       state.savedHint = "";
     }
 
+    async function loadManage() {
+      state.manage = await api(opts.base(), `/api/rixin/manage`);
+    }
+
     async function loadWeek(anchorIso) {
       const q = anchorIso ? `?anchor=${encodeURIComponent(anchorIso)}` : "";
-      const [week, stats] = await Promise.all([
+      const reviewQ = anchorIso
+        ? `?anchor=${encodeURIComponent(anchorIso)}`
+        : "";
+      const [week, stats, review] = await Promise.all([
         api(opts.base(), `/api/rixin/week${q}`),
         api(opts.base(), `/api/rixin/stats?range=week${anchorIso ? `&anchor=${encodeURIComponent(anchorIso)}` : ""}`),
+        api(opts.base(), `/api/rixin/review${reviewQ || (q || "")}`).catch(() => null),
       ]);
       state.week = week;
       state.stats = stats;
+      state.review = review;
       state.anchor = week.monday;
+      if (review && review.draft_path) state.draftPath = `草稿：${review.draft_path}`;
       if (!state.weekSel || state.weekSel < week.monday || state.weekSel > week.sunday) {
         state.weekSel =
           week.today >= week.monday && week.today <= week.sunday ? week.today : week.monday;
       }
+    }
+
+    function reviewPanelHtml() {
+      const r = state.review;
+      if (!r) {
+        return `<section class="rx-evening rx-review-panel">
+          <h3>周复盘</h3>
+          <p class="rx-hint">加载复盘引擎中…</p>
+        </section>`;
+      }
+      const qs = (r.questions || [])
+        .map(
+          (q) =>
+            `<li class="rx-rq ${esc(q.severity || "info")}"><span class="rx-rq-tag">${
+              q.severity === "crit" ? "必答" : q.severity === "warn" ? "注意" : "想一想"
+            }</span>${esc(q.text)}</li>`
+        )
+        .join("");
+      const wow = (r.wow || [])
+        .slice(0, 6)
+        .map((row) => `<span class="rx-wow-chip">${esc(row.text)}</span>`)
+        .join("");
+      const props = (r.proposals || [])
+        .map((p) => {
+          const disabled = p.applied ? " disabled" : "";
+          const checked = p.applied ? " checked" : "";
+          return `<label class="rx-prop${p.applied ? " applied" : ""}">
+            <input type="checkbox" data-rx-prop="${esc(p.id)}"${checked}${disabled}/>
+            <span><strong>${esc(p.title)}</strong><em>${esc(p.detail || "")}</em></span>
+          </label>`;
+        })
+        .join("");
+      const sf = r.self || {};
+      return `<section class="rx-evening rx-review-panel">
+        <h3>周复盘 <span>${esc(r.monday)} → ${esc(r.sunday)}</span></h3>
+        <p class="rx-hint">规则引擎 · 无人确认不改 plan · 不做 LLM 建议</p>
+        <details class="rx-rq-block">
+          <summary>本周随手记（${(r.captures || []).length}）</summary>
+          <ul>${(r.captures || []).map((row) => `<li><time>${esc(row.date)}</time> ${esc(row.text)} <small>${esc(row.id)}</small></li>`).join("")}</ul>
+        </details>
+        <div class="rx-rq-block">
+          <h4>必答题</h4>
+          <ul class="rx-rq-list">${qs || "<li class='rx-hint'>本周无触发</li>"}</ul>
+        </div>
+        <div class="rx-wow-block">
+          <h4>相对上周</h4>
+          <div class="rx-wow-row">${wow || "<span class='rx-hint'>暂无</span>"}</div>
+        </div>
+        <div class="rx-self-block">
+          <h4>三段自评</h4>
+          <label>本周最大进展<textarea id="rx-self-progress" rows="2" maxlength="800" placeholder="一句话">${esc(sf.progress || "")}</textarea></label>
+          <label>卡点<textarea id="rx-self-blocker" rows="2" maxlength="800" placeholder="卡住的地方">${esc(sf.blocker || "")}</textarea></label>
+          <label>下周调整<textarea id="rx-self-next" rows="2" maxlength="800" placeholder="作息 / 投递 / plan 强度">${esc(sf.next || "")}</textarea></label>
+          <div class="rx-ev-row">
+            <button type="button" class="rx-save" id="rx-self-save">保存自评</button>
+            <span class="rx-hint" id="rx-self-hint"></span>
+          </div>
+        </div>
+        <div class="rx-prop-block">
+          <h4>可勾选提案</h4>
+          ${props || "<p class='rx-hint'>本周无规则提案</p>"}
+          ${(r.proposals || []).some((p) => !p.applied)
+            ? `<div class="rx-ev-row"><button type="button" class="rx-save" id="rx-prop-apply">应用勾选（改 plan）</button><span class="rx-hint">须确认；可撤销需手动改回 yaml</span></div>`
+            : ""}
+        </div>
+        <div class="rx-ev-row">
+          <button type="button" class="rx-save" id="rx-review-draft">生成 Markdown 草稿</button>
+          <span class="rx-hint">${esc(state.draftPath || r.draft_path || "")}</span>
+        </div>
+      </section>`;
     }
 
     /* ---------------- 今日页 ---------------- */
@@ -277,11 +396,18 @@
       const streak = st.streak ?? 0;
       const runway = st.cash && st.cash.runway_days != null ? st.cash.runway_days : null;
       const rate = st.todos ? Math.round((st.todos.rate || 0) * 100) : 0;
+      const env = st.envelopes || {};
+      const cashNow = env.cash_now != null ? env.cash_now : (st.cash && st.cash.now);
+      const envLine = env.line
+        ? `<p class="rx-env-line">${esc(env.line)}</p>`
+        : cashNow != null
+          ? `<p class="rx-env-line">现在能支配 ≈${cashNow}</p>`
+          : "";
       return `<div class="rx-stats">
         <div class="rx-stat"><strong data-count="${streak}">0</strong><span>连续天数</span></div>
         <div class="rx-stat"><strong>${runway == null ? "—" : `<span data-count="${runway}">0</span><em>天</em>`}</strong><span>现金跑道</span></div>
         <div class="rx-stat"><strong><span data-count="${rate}">0</span><em>%</em></strong><span>本周完成</span></div>
-      </div>`;
+      </div>${envLine}`;
     }
 
     function tabsHtml() {
@@ -289,6 +415,7 @@
       return `<nav class="rx-tabs">
         <button type="button" data-rx-tab="today" class="${on === "today" ? "on" : ""}">今日</button>
         <button type="button" data-rx-tab="week" class="${on === "week" ? "on" : ""}">周历</button>
+        <button type="button" data-rx-tab="manage" class="rx-tab-manage ${on === "manage" ? "on" : ""}">管理</button>
       </nav>`;
     }
 
@@ -297,17 +424,60 @@
       const kind = KIND_LABEL[t.kind] || t.kind || "";
       /* 课程类：徽标 + kind + node_title 作主标题（node_id 退到摘要里） */
       const mainTitle = t.node_title && badge ? `${kind} · ${t.node_title}` : t.title;
-      const expandable = !!(t.node_blurb || t.notes || t.practice_path);
-      const meta = [badge ? "" : kind, t.estimate_min ? `${t.estimate_min}min` : ""]
-        .filter(Boolean)
-        .join(" · ");
+      const ds = dateIso || (state.day && state.day.date) || "";
+      const needWake = !!(t.is_wake && !t.done);
+      const needDefer = !!(t.can_defer && !t.done && !t.deferred);
+      const showDeferDone = !!t.deferred;
+      const expandable = !!(
+        t.node_blurb || t.notes || t.practice_path || t.is_wake || needDefer || showDeferDone || t.from_date || t.is_extra || t.skill_slid
+      );
+      const metaBits = [badge ? "" : kind, t.estimate_min ? `${t.estimate_min}min` : ""];
+      if (t.is_extra) metaBits.push("临时");
+      if (t.skill_slid) metaBits.push("续课");
+      if (t.deferred) metaBits.push(t.skill_slide || t.defer_is_skill_slide ? "已顺延" : "已延后");
+      else if (t.is_wake && t.done && t.wake_hit === false) metaBits.push("未达标");
+      else if (t.is_wake && t.done && t.wake_hit) metaBits.push("达标");
+      const meta = metaBits.filter(Boolean).join(" · ");
+      const wakeBlock = t.is_wake
+        ? `<div class="rx-todo-act">
+            <div class="rx-ev-row"><label>实际起床</label>
+              <input class="rx-chip-input rx-wake-actual" type="time" data-wake-tid="${esc(t.id)}" data-wake-date="${esc(ds)}" value="${esc(t.wake_actual || (state.day && state.day.metrics && state.day.metrics.wake) || t.wake_target || "")}"/>
+              <button type="button" class="rx-save rx-wake-save" data-wake-tid="${esc(t.id)}" data-wake-date="${esc(ds)}">记下并完成</button>
+            </div>
+            <p class="rx-hint">目标 ${esc(t.wake_target || "12:00")} · 直勾圆圈=达标；填实际时间=未达标也算完成</p>
+          </div>`
+        : "";
+      const deferBlock = needDefer
+        ? `<div class="rx-todo-act">
+            <button type="button" class="rx-defer-btn" data-rx-defer="${esc(t.id)}" data-date="${esc(ds)}" data-block-seal="${t.defer_would_block_seal ? "1" : "0"}" data-skill-slide="${t.defer_is_skill_slide ? "1" : "0"}">${t.defer_is_skill_slide ? "学习顺延" : "挪到明天"}</button>
+            <p class="rx-hint">${
+              t.defer_is_skill_slide
+                ? "学习整轨顺延：明天续同一课，不叠新课"
+                : t.defer_would_block_seal
+                  ? "仍可挪到明天；再延将超额度，今日无法落印"
+                  : "今日已处理；明日会出现「昨日延后」"
+            }</p>
+          </div>`
+        : showDeferDone
+          ? `<div class="rx-todo-act"><p class="rx-hint">${
+              t.skill_slide || t.defer_is_skill_slide
+                ? "学习已顺延 · 明天续同一课"
+                : `已挪到 ${(t.defer_to || "明天").toString().slice(5) || "明天"}（第 ${t.defer_count || 1} 次）`
+            }</p></div>`
+          : t.defer_count >= 2 && !t.done && !t.deferred
+            ? `<div class="rx-todo-act"><p class="rx-hint">已连延 2 次，请改日程或今天做完</p></div>`
+            : "";
       const drawer = expandable
         ? `<div class="rx-drawer"><div class="rx-drawer-in">
             <div class="rx-card-sum">
               ${t.node_title ? `<div class="rx-sum-title">${esc(t.node_title)}${t.node_id ? ` <span class="rx-sum-path">${esc(t.node_id)}</span>` : ""}</div>` : ""}
               ${t.node_blurb ? `<div>${esc(t.node_blurb)}</div>` : ""}
               ${t.practice_path ? `<div class="rx-sum-path">练习 → ${esc(t.practice_path)}</div>` : ""}
-              ${t.notes ? `<div>${esc(t.notes)}</div>` : ""}
+              ${t.notes ? `<div class="rx-notes-body">${notesHtml(t.notes)}</div>` : ""}
+              ${t.from_date ? `<div class="rx-hint">来自 ${esc(t.from_date)} 延后</div>` : ""}
+              ${wakeBlock}
+              ${deferBlock}
+              ${t.is_extra ? `<div class="rx-todo-act"><button type="button" class="rx-extra-del" data-rx-extra-del="${esc(t.id)}" data-date="${esc(ds)}">删除临时项</button><p class="rx-hint">仅今日 log，compile 不会冲掉</p></div>` : ""}
               ${t.graph_id && t.node_id ? `<button type="button" class="rx-open-card" data-rx-node="${esc(t.node_id)}" data-rx-graph="${esc(t.graph_id)}">打开知识卡 →</button>` : ""}
               ${t.ref_u ? `<button type="button" class="rx-open-card" data-rx-unit="${esc(t.ref_u)}">${esc(t.ref_label || "相关知识")} →</button>` : ""}
             </div>
@@ -323,8 +493,20 @@
             return tr ? `<i class="rx-dot ${tr.cls}" style="margin-right:.35rem"></i>` : "";
           })()
         : "";
-      return `<li class="rx-item${t.done ? " done" : ""}${expandable ? " rx-x" : ""}">
-        <button type="button" class="rx-check" ${checkAttr} aria-label="完成">${t.done ? "✓" : ""}</button>
+      const mark = t.deferred ? "→" : t.done ? "✓" : "";
+      const openMap = todoOpenMap(ds || (state.day && state.day.date));
+      const isOpen = !!(expandable && openMap[t.id]);
+      const liCls = [
+        "rx-item",
+        t.done ? "done" : "",
+        t.deferred ? "deferred" : "",
+        expandable ? "rx-x" : "",
+        isOpen ? "open" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<li class="${liCls}" data-todo-id="${esc(t.id)}" data-todo-date="${esc(ds || (state.day && state.day.date) || "")}">
+        <button type="button" class="rx-check" ${checkAttr} aria-label="${t.deferred ? "已延后" : "完成"}"${t.deferred ? " disabled" : ""}>${mark}</button>
         <div class="rx-main">
           <div class="rx-line">
             <span class="rx-title">${trackDot}${badge ? `<span class="rx-badge">${badge}</span>` : ""}${esc(mainTitle)}${t.milestone ? `<span class="rx-ms">${esc(t.milestone)}</span>` : ""}</span>
@@ -338,11 +520,11 @@
 
     function trackHtml(track, todos) {
       if (!todos.length) return "";
-      const done = todos.filter((t) => t.done).length;
+      const handled = todos.filter((t) => t.handled || t.done || t.deferred).length;
       /* 必须包一层：map(fn) 会把 index 当第 2 参，truthy 后误渲轨道色点 */
       const items = todos.map((t) => itemHtml(t)).join("");
-      return `<section class="rx-track ${track.cls}${done === todos.length ? " all-done" : ""}">
-        <header><i class="rx-dot"></i><h3>${track.zh}</h3><span class="rx-weight">${track.weight}</span><span class="rx-quota">${done} / ${todos.length}</span></header>
+      return `<section class="rx-track ${track.cls}${handled === todos.length ? " all-done" : ""}">
+        <header><i class="rx-dot"></i><h3>${track.zh}</h3><span class="rx-weight">${track.weight}</span><span class="rx-quota">${handled} / ${todos.length}</span></header>
         <ul class="rx-list">${items}</ul>
       </section>`;
     }
@@ -384,7 +566,10 @@
     function reviewDue() {
       const m = (state.day && state.day.metrics) || {};
       const isToday = state.day && state.day.date === todayIso();
-      return !!(isToday && new Date().getHours() >= 21 && m.mood == null);
+      const h = new Date().getHours();
+      /* 21:00 起至次日 06:00 前都算「该结算」窗口 */
+      const inSettle = h >= 21 || h < DAY_ROLLOVER_HOUR;
+      return !!(isToday && inSettle && m.mood == null);
     }
 
     function eveningHtml() {
@@ -525,19 +710,52 @@
         d.date !== todayIso()
           ? `<button type="button" class="rx-day-nav rx-today-btn" data-day-today title="回到今天">今</button>`
           : "";
-      const seal = d.all_done
-        ? `<div class="rx-seal-zone"><div class="rx-seal rx-seal-in">日新</div><div class="rx-seal-note">今日印已落 · 连续 ${(state.stats && state.stats.streak) || 1} 天</div></div>`
-        : `<div class="rx-seal-zone"><div class="rx-seal ghost">待落印</div><div class="rx-seal-note">今日清单全部完成时，落下「日新」印</div></div>`;
+      const sealOk = !!(d.seal_ok || d.all_done);
+      const sealKind = d.seal_kind;
+      const sealLabel =
+        sealKind === "perfect"
+          ? "日新 · 全勤"
+          : sealKind === "accounted"
+            ? `日新 · 有交代（延后 ${d.deferred_n || 0}）`
+            : "日新";
+      const defN = d.deferred_n || 0;
+      const defLim = d.defer_limit != null ? d.defer_limit : null;
+      const overDef = !!(d.defer_over_limit || (defLim != null && defN > defLim));
+      const sealHint = sealOk
+        ? `今日印已落 · 连续 ${(state.stats && state.stats.streak) || 1} 天${
+            defLim != null ? ` · 延后 ${defN}/${defLim}` : ""
+          }`
+        : overDef
+          ? `延后已超额度（${defN}/${defLim}）：仍可继续挪明天，但今日不能落印；起床须完成且清单全处理`
+          : `每条完成或挪到明天，且起床已记、延后≤额度（${defLim != null ? defLim : "1/3"}）才落印`;
+      const seal = sealOk
+        ? `<div class="rx-seal-zone"><div class="rx-seal rx-seal-in" title="${esc(sealLabel)}">日新</div><div class="rx-seal-note">${esc(sealLabel)} · ${esc(sealHint)}</div></div>`
+        : `<div class="rx-seal-zone"><div class="rx-seal ghost">待落印</div><div class="rx-seal-note">${esc(sealHint)}</div></div>`;
       const reviewBtn = d.in_plan
         ? `<button type="button" class="rx-review-btn${due ? " due" : ""}${state.peekOpen ? " on" : ""}" data-rx-peek-open>${due ? "该写回顾了" : "写今日回顾"}</button>`
         : "";
+      const histBanner =
+        d.date !== todayIso()
+          ? `<div class="rx-hist-banner" role="status">补记历史日 · 改动写入 ${esc(d.date)}（非业务今日）</div>`
+          : "";
+      const slideBanner =
+        d.skill_slide_days > 0 && d.skill_source_date
+          ? `<div class="rx-hist-banner" role="status">学习已顺延 ${d.skill_slide_days} 天 · 今日课表对齐 ${esc(d.skill_source_date)}（不叠新课）</div>`
+          : "";
       return `<div class="rx-page${state.peekOpen ? " peek-open" : ""}">
+        <form id="rx-capture" class="rx-evening">
+          <label for="rx-capture-text">记一下</label>
+          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="今天发生了什么？"></textarea>
+          <button class="rx-save" type="submit">保存到周复盘</button>
+          <span role="status"></span>
+        </form>
         <header class="rx-hero">
           <div class="rx-hero-top">
             <h2>日新</h2>
             <div class="rx-date">${backToday}<button type="button" class="rx-day-nav" data-day-nav="-1">‹</button>${esc(d.label_date)} · ${esc(d.label || "计划外")}<button type="button" class="rx-day-nav" data-day-nav="1">›</button>
               <button type="button" class="rx-share-btn" id="rx-share" title="生成朋友圈分享卡">分享</button></div>
           </div>
+          ${histBanner}${slideBanner}
           ${statsStripHtml()}
         </header>
         <div class="rx-share-preview" id="rx-share-preview" hidden>
@@ -552,6 +770,8 @@
         <div class="rx-progress">
           <div class="rx-bar"><i style="width:${pct}%"></i></div>
           <span>今日 ${d.done} / ${d.total}</span>
+          <button type="button" class="rx-add-todo" data-rx-add-todo title="添加今日临时 TODO">+ TODO</button>
+          <button type="button" class="rx-skill-skip" data-rx-skill-skip title="学习整轨顺延，明天续同一课">今天学不动</button>
           ${reviewBtn}
         </div>
         ${emptyPlan}
@@ -650,9 +870,8 @@
           <div><strong>${(st.cash && st.cash.runway_days) ?? "—"}<em>天</em></strong><span>跑道</span></div>
         </div>
         <div class="rx-diet-sum">饮食 ✅${dietOk} · ⚠️${dietOver} · ❌${dietOut}${dietRate != null ? ` · 执行率 ${dietRate}%` : " · 未记录"}</div>
-        <div class="rx-money-week">花费 −${m.expense || 0} · 收入 +${m.income || 0} · 净 ${net >= 0 ? "+" : ""}${net}（明细见复盘草稿）</div>
+        <div class="rx-money-week">花费 −${m.expense || 0} · 收入 +${m.income || 0} · 净 ${net >= 0 ? "+" : ""}${net}</div>
         <div class="rx-play-sum" id="rx-play-sum">牌局加载中…</div>
-        <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-review-draft">生成周复盘草稿</button><span class="rx-hint">${esc(state.draftPath)}</span></div>
         <div class="rx-ev-row"><button type="button" class="rx-save" id="rx-leisure-deposit">沉淀本周剧/游戏到人生库</button><span class="rx-hint">${esc(state.leisureHint || "评价主挂 life · 卫星挂 film/game-catalog")}</span></div>
       </section>`;
       return `<div class="rx-page rx-week-page">
@@ -667,12 +886,108 @@
         ${filterBar}
         <div class="rx-week-strip">${cells}</div>
         ${detail}
+        ${reviewPanelHtml()}
         ${summary}
       </div>`;
     }
 
+    function manageHtml() {
+      const m = state.manage || {};
+      const series = m.series || {};
+      const sync = m.sync || {};
+      const money = m.money || {};
+      const dirty = !!sync.dirty;
+      const syncLabel = dirty
+        ? "有改动，尚未写入日历（本期只网页改期）"
+        : sync.last_write
+          ? `上次写入：${sync.last_write}`
+          : "日历接入前，改期只保存在管理页";
+      const resultBlock = (sid, block) => {
+        const results = (block && block.results) || [];
+        const items = results.length
+          ? results
+              .map((r) => {
+                const meta = [
+                  r.fixed ? "固定" : "",
+                  r.date || "",
+                  r.time || "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const steps = (r.steps || [])
+                  .map((s) => `<li>${esc(s)}</li>`)
+                  .join("");
+                const acts = r.fixed
+                  ? ""
+                  : `<div class="rx-mgmt-acts">
+                      <button type="button" class="ghost" data-mgmt-date="${esc(r.id)}">改期</button>
+                      <button type="button" class="ghost" data-mgmt-step="${esc(r.id)}">+ 步骤</button>
+                      <button type="button" class="ghost" data-mgmt-abandon="${esc(r.id)}">放弃</button>
+                    </div>`;
+                return `<div class="rx-mgmt-item">
+                  <strong>${esc(r.title || "")}</strong>
+                  <span class="rx-hint">${esc(meta)}</span>
+                  ${steps ? `<ul class="rx-mgmt-steps">${steps}</ul>` : ""}
+                  ${acts}
+                </div>`;
+              })
+              .join("")
+          : `<p class="rx-hint">本周还没有结果</p>`;
+        return `<article class="rx-mgmt-card" data-series="${sid}">
+          <h3>${esc((block && block.zh) || sid)}
+            <button type="button" class="ghost" data-mgmt-add="${sid}">+ 结果</button>
+          </h3>
+          ${items}
+        </article>`;
+      };
+      const uns = (m.unscheduled || [])
+        .map(
+          (u) => `<div class="rx-mgmt-item">
+            <strong>${esc(u.title || "")}</strong>
+            <span class="rx-hint">${esc(u.source || "未安排")}</span>
+            <div class="rx-mgmt-acts">
+              <button type="button" class="ghost" data-mgmt-schedule="${esc(u.id)}">排进系列</button>
+              <button type="button" class="ghost" data-mgmt-abandon="${esc(u.id)}">放弃</button>
+            </div>
+          </div>`
+        )
+        .join("");
+      const envRows = (money.envelopes || [])
+        .map(
+          (e) => `<div class="rx-env-cell"><span class="rx-hint">${esc(e.zh)}</span><b>${e.remaining}</b></div>`
+        )
+        .join("");
+      return `<div class="rx-page rx-manage-page">
+        <div class="rx-hero-top"><h2>管理</h2><span class="rx-date">周起 ${esc(m.week_start || "")}</span></div>
+        ${tabsHtml()}
+        <section class="rx-mgmt-sync">
+          <b>${dirty ? "未写入日历" : "网页计划"}</b>
+          <span class="rx-hint">${esc(syncLabel)}</span>
+          <div class="rx-mgmt-acts">
+            <button type="button" class="ghost" disabled title="确认后的下一期">预览差异</button>
+            <button type="button" class="rx-save" disabled title="确认后的下一期">写入日历</button>
+          </div>
+        </section>
+        <section class="rx-mgmt-grid">
+          ${["income", "body", "learn", "build"].map((sid) => resultBlock(sid, series[sid])).join("")}
+        </section>
+        <section class="rx-mgmt-card">
+          <h3>未安排 <button type="button" class="ghost" data-mgmt-add="">+ 待办</button></h3>
+          ${uns || `<p class="rx-hint">飞书记下的、过期未做的会聚在这里</p>`}
+        </section>
+        <section class="rx-mgmt-money">
+          <div class="rx-env-cell"><span class="rx-hint">现在能支配</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
+          ${envRows}
+          <p class="rx-hint">${esc(money.line || "在下方分配信封（合计不超过可支配）")}</p>
+          <button type="button" class="ghost" data-mgmt-env>分配信封</button>
+        </section>
+      </div>`;
+    }
+
     function renderHtml() {
-      return state.view === "week" ? weekHtml() : todayHtml();
+      if (state.view === "week") return weekHtml();
+      if (state.view === "manage") return manageHtml();
+      return todayHtml();
     }
 
     /* ---------------- 交互 ---------------- */
@@ -685,18 +1000,49 @@
       }
     }
 
+    async function reloadAfterTodo() {
+      if (state.view === "week") {
+        await loadWeek(state.anchor);
+      } else {
+        await loadDay(state.date);
+      }
+      softRerender();
+    }
+
     async function toggleTodo(ds, tid, done) {
       vibrate();
       await api(opts.base(), `/api/rixin/todo`, {
         method: "POST",
         body: JSON.stringify({ date: ds, todo_id: tid, done }),
       });
-      if (state.view === "week") {
-        await Promise.all([loadWeek(state.anchor)]);
-      } else {
-        await loadDay(state.date);
-      }
-      softRerender();
+      await reloadAfterTodo();
+    }
+
+    async function saveWakeActual(ds, tid, wake) {
+      vibrate();
+      await api(opts.base(), `/api/rixin/wake`, {
+        method: "POST",
+        body: JSON.stringify({ date: ds, todo_id: tid, wake }),
+      });
+      await reloadAfterTodo();
+    }
+
+    async function deferTodo(ds, tid) {
+      vibrate();
+      await api(opts.base(), `/api/rixin/defer`, {
+        method: "POST",
+        body: JSON.stringify({ date: ds, todo_id: tid }),
+      });
+      await reloadAfterTodo();
+    }
+
+    async function skillSkipDay(ds) {
+      vibrate();
+      await api(opts.base(), `/api/rixin/skill-skip`, {
+        method: "POST",
+        body: JSON.stringify({ date: ds }),
+      });
+      await reloadAfterTodo();
     }
 
     /** 任意指标保存前冲刷表单，避免 softRerender 冲掉未点保存的剧名/剧评等 */
@@ -782,8 +1128,8 @@
       if (drawer) drawer.style.gridTemplateRows = "1fr";
     }
 
-    /** 只刷新侧滑收支区；先改 DOM 再异步落盘，避免「点了没反应」 */
-    function refreshMoneyPanel(root) {
+    /** 仅加/删行时整段重绘；改金额/类别/备注只静默保存，避免抢走焦点 */
+    function refreshMoneyPanel(root, { focusLastAmt } = {}) {
       if (!root) return;
       ensureMoneyPeekOpen();
       capturePeekScroll(root);
@@ -815,15 +1161,64 @@
           panel.innerHTML = moneyPanelInnerHtml(m);
         }
       }
+      syncMoneyChrome(root);
+      restorePeekScroll(root);
+      const capture = root.querySelector("#rx-capture");
+      if (capture) {
+        const input = capture.querySelector("textarea");
+        const button = capture.querySelector("button");
+        const status = capture.querySelector("[role=status]");
+        let requestId;
+        input.addEventListener("input", () => { requestId = undefined; });
+        capture.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const text = input.value.trim();
+          if (!text || button.disabled) return;
+          button.disabled = true;
+          input.readOnly = true;
+          try {
+            requestId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+              byte.toString(16).padStart(2, "0")
+            ).join("");
+            await api(opts.base(), "/api/rixin/capture", {
+              method: "POST",
+              body: JSON.stringify({ id: requestId, text }),
+            });
+            input.value = "";
+            requestId = undefined;
+            status.textContent = "已保存";
+          } catch {
+            status.textContent = "保存失败，请稍后重试";
+          } finally {
+            input.readOnly = false;
+            button.disabled = false;
+          }
+        });
+      }
+      if (focusLastAmt) {
+        requestAnimationFrame(() => {
+          const lastAmt = root.querySelector(
+            ".rx-exp-list [data-exp-row]:last-child [data-exp-amt]"
+          );
+          if (lastAmt) lastAmt.focus();
+        });
+      }
+    }
+
+    function syncMoneyChrome(root) {
+      if (!root || !state.day) return;
+      const m = state.day.metrics || {};
+      const expLines = expenseLinesFromMetrics(m);
+      const expTotal = expLines.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const expHead = root.querySelector("[data-money-expense] .rx-money-head strong");
+      if (expHead) expHead.textContent = `合计 −${expTotal}`;
+      const incHead = root.querySelector("[data-money-income] .rx-money-head strong");
+      if (incHead) incHead.textContent = m.income != null ? `+${m.income}` : "";
+      const moneyAcc = root.querySelector('.rx-acc[data-acc="money"]');
       if (moneyAcc) {
         const chipHost = moneyAcc.querySelector(".rx-acc-h .rx-acc-chips");
         if (chipHost) chipHost.innerHTML = moneyChipsHtml(m);
       }
-      restorePeekScroll(root);
-      requestAnimationFrame(() => {
-        const lastAmt = root.querySelector(".rx-exp-list [data-exp-row]:last-child [data-exp-amt]");
-        if (lastAmt) lastAmt.focus();
-      });
     }
 
     function applyLocalExpenses(list) {
@@ -834,10 +1229,11 @@
       });
     }
 
-    async function persistExpenses(scope, list) {
+    async function persistExpenses(scope, list, { rebuild, focusLastAmt } = {}) {
       const expenses = list || readExpenseRows(scope);
       applyLocalExpenses(expenses);
-      refreshMoneyPanel(scope);
+      if (rebuild) refreshMoneyPanel(scope, { focusLastAmt: !!focusLastAmt });
+      else syncMoneyChrome(scope);
       try {
         await saveMetrics({ expenses });
       } catch (err) {
@@ -845,7 +1241,7 @@
       }
     }
 
-    /** 委托一次：加一笔/删除不依赖重绑 listener */
+    /** 委托一次：加一笔/删除才重绘；字段变更只保存 */
     function bindMoneyControls(root) {
       if (!root || root.dataset.rxMoneyBound === "1") return;
       root.dataset.rxMoneyBound = "1";
@@ -856,7 +1252,7 @@
           e.stopPropagation();
           const list = readExpenseRows(root);
           list.push({ amount: 0, cat: "", note: "" });
-          persistExpenses(root, list);
+          persistExpenses(root, list, { rebuild: true, focusLastAmt: true });
           return;
         }
         const delBtn = e.target.closest("[data-exp-del]");
@@ -865,29 +1261,35 @@
           e.stopPropagation();
           const row = delBtn.closest("[data-exp-row]");
           if (row) row.remove();
-          persistExpenses(root);
+          persistExpenses(root, null, { rebuild: true });
         }
       });
       root.addEventListener("change", (e) => {
         const t = e.target;
         if (!t || !root.contains(t)) return;
         if (t.matches("[data-exp-amt],[data-exp-cat],[data-exp-note]")) {
-          persistExpenses(root);
+          persistExpenses(root, null, { rebuild: false });
           return;
         }
         if (t.matches("[data-income-amt]")) {
           if (t.value === "") return;
           const n = Math.max(0, Math.round(Number(t.value) || 0));
-          saveMetrics({ income: n })
-            .then(() => refreshMoneyPanel(root))
-            .catch((err) => alert(String(err.message || err)));
+          if (!state.day) state.day = { metrics: {} };
+          state.day.metrics = Object.assign({}, state.day.metrics || {}, { income: n });
+          syncMoneyChrome(root);
+          saveMetrics({ income: n }).catch((err) => alert(String(err.message || err)));
           return;
         }
         if (t.matches("[data-money-cat]")) {
           const kind = t.getAttribute("data-money-cat");
-          saveMetrics({ [`${kind}_cat`]: t.value })
-            .then(() => refreshMoneyPanel(root))
-            .catch((err) => alert(String(err.message || err)));
+          if (!state.day) state.day = { metrics: {} };
+          state.day.metrics = Object.assign({}, state.day.metrics || {}, {
+            [`${kind}_cat`]: t.value,
+          });
+          syncMoneyChrome(root);
+          saveMetrics({ [`${kind}_cat`]: t.value }).catch((err) =>
+            alert(String(err.message || err))
+          );
         }
       });
       root.addEventListener(
@@ -896,20 +1298,25 @@
           const t = e.target;
           if (!t || !root.contains(t)) return;
           if (t.matches("[data-exp-amt],[data-exp-note]")) {
-            persistExpenses(root);
+            persistExpenses(root, null, { rebuild: false });
             return;
           }
           if (t.matches("[data-money-note]")) {
             const kind = t.getAttribute("data-money-note");
+            if (!state.day) state.day = { metrics: {} };
+            state.day.metrics = Object.assign({}, state.day.metrics || {}, {
+              [`${kind}_note`]: t.value,
+            });
             saveMetrics({ [`${kind}_note`]: t.value }).catch((err) =>
               alert(String(err.message || err))
             );
           }
           if (t.matches("[data-income-amt]") && t.value !== "") {
             const n = Math.max(0, Math.round(Number(t.value) || 0));
-            saveMetrics({ income: n })
-              .then(() => refreshMoneyPanel(root))
-              .catch((err) => alert(String(err.message || err)));
+            if (!state.day) state.day = { metrics: {} };
+            state.day.metrics = Object.assign({}, state.day.metrics || {}, { income: n });
+            syncMoneyChrome(root);
+            saveMetrics({ income: n }).catch((err) => alert(String(err.message || err)));
           }
         },
         true
@@ -942,6 +1349,49 @@
 
     function bind(root) {
       restorePeekScroll(root);
+      root.querySelectorAll("[data-rx-add-todo]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const title = prompt("今日临时 TODO 标题？");
+          if (!title || !title.trim()) return;
+          const track =
+            prompt("轨道？job / gig / skill / admin / body（默认 admin）", "admin") || "admin";
+          try {
+            const res = await api(opts.base(), "/api/rixin/todo-add", {
+              method: "POST",
+              body: JSON.stringify({
+                date: state.date,
+                title: title.trim(),
+                track: track.trim() || "admin",
+                estimate_min: 30,
+              }),
+            });
+            if (res.day) state.day = res.day;
+            else await loadDay(state.date);
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-rx-extra-del]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          if (!confirm("删除这条临时 TODO？")) return;
+          const id = btn.getAttribute("data-rx-extra-del");
+          const ds = btn.getAttribute("data-date") || state.date;
+          try {
+            const res = await api(opts.base(), "/api/rixin/todo-remove", {
+              method: "POST",
+              body: JSON.stringify({ date: ds, todo_id: id }),
+            });
+            if (res.day) state.day = res.day;
+            else await loadDay(ds);
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
       root.querySelectorAll("[data-rx-todo]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const id = btn.getAttribute("data-rx-todo");
@@ -992,11 +1442,151 @@
           if (v === "week") {
             state.view = "week";
             await loadWeek(state.anchor);
+          } else if (v === "manage") {
+            state.view = "manage";
+            await loadManage();
           } else {
             state.view = "today";
             await loadDay(state.date);
           }
           softRerender();
+        });
+      });
+      root.querySelectorAll("[data-mgmt-add]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const seriesId = btn.getAttribute("data-mgmt-add") || "";
+          const title = prompt(seriesId ? "本周结果标题？" : "待办标题？");
+          if (!title || !title.trim()) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/add", {
+              method: "POST",
+              body: JSON.stringify({
+                title: title.trim(),
+                series_id: seriesId || null,
+              }),
+            });
+            state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-abandon]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("放弃这条？")) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/reschedule", {
+              method: "POST",
+              body: JSON.stringify({
+                item_id: btn.getAttribute("data-mgmt-abandon"),
+                abandon: true,
+              }),
+            });
+            state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-date]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const dateS = prompt("日期 YYYY-MM-DD？", todayIso());
+          if (!dateS) return;
+          const timeS = prompt("时间 HH:MM（可空）", "14:00");
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/reschedule", {
+              method: "POST",
+              body: JSON.stringify({
+                item_id: btn.getAttribute("data-mgmt-date"),
+                date: dateS.trim(),
+                time: (timeS || "").trim() || null,
+              }),
+            });
+            state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-step]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const step = prompt("一步可执行的动作？");
+          if (!step || !step.trim()) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/step", {
+              method: "POST",
+              body: JSON.stringify({
+                item_id: btn.getAttribute("data-mgmt-step"),
+                step: step.trim(),
+              }),
+            });
+            state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-schedule]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const seriesId =
+            prompt("排进哪个系列？income / body / learn / build", "income") ||
+            "income";
+          const dateS = prompt("日期 YYYY-MM-DD？", todayIso());
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/reschedule", {
+              method: "POST",
+              body: JSON.stringify({
+                item_id: btn.getAttribute("data-mgmt-schedule"),
+                series_id: seriesId.trim(),
+                date: (dateS || "").trim() || null,
+              }),
+            });
+            state.manage = res.manage;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-env]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const money = (state.manage && state.manage.money) || {};
+          const cur = Object.fromEntries(
+            (money.envelopes || []).map((e) => [e.id, e.allocated || 0])
+          );
+          const rent = prompt("房租账单信封", String(cur.rent || 0));
+          if (rent == null) return;
+          const living = prompt("吃饭出行信封", String(cur.living || 0));
+          if (living == null) return;
+          const buffer = prompt("保底信封", String(cur.buffer || 0));
+          if (buffer == null) return;
+          const optional = prompt("可选信封", String(cur.optional || 0));
+          if (optional == null) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/ledger/envelopes", {
+              method: "POST",
+              body: JSON.stringify({
+                allocated: {
+                  rent: Number(rent) || 0,
+                  living: Number(living) || 0,
+                  buffer: Number(buffer) || 0,
+                  optional: Number(optional) || 0,
+                },
+                next_due: (money.next_due && money.next_due.amount)
+                  ? money.next_due
+                  : { label: "房租", amount: 3100, date: "" },
+              }),
+            });
+            if (state.manage) state.manage.money = res.envelopes;
+            if (state.stats) state.stats.envelopes = res.envelopes;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
         });
       });
       root.querySelectorAll("[data-day-nav]").forEach((btn) => {
@@ -1088,18 +1678,79 @@
           }
         });
       }
-      /* TODO 摘要抽屉：点标题行展开，同轨手风琴互斥 */
+      /* TODO 摘要抽屉：点标题行展开，同轨手风琴互斥；展开态进 state.todoOpen，softRerender 后恢复 */
       root.querySelectorAll(".rx-item.rx-x .rx-line").forEach((line) => {
         line.addEventListener("click", (e) => {
-          if (e.target.closest("[data-rx-node],[data-rx-unit]")) return; // 抽屉内按钮不触发展收
+          if (e.target.closest("[data-rx-node],[data-rx-unit],.rx-todo-act,.rx-wake-actual,.rx-defer-btn,.rx-wake-save,.rx-extra-del")) return;
           const li = line.closest(".rx-item");
+          const tid = li.getAttribute("data-todo-id");
+          const ds = li.getAttribute("data-todo-date") || state.date;
           const track = li.closest(".rx-track");
+          const siblings = track
+            ? [...track.querySelectorAll(".rx-item.rx-x")].map((n) => n.getAttribute("data-todo-id")).filter(Boolean)
+            : [];
           if (track) {
             track.querySelectorAll(".rx-item.open").forEach((o) => {
-              if (o !== li) o.classList.remove("open");
+              if (o !== li) {
+                o.classList.remove("open");
+                const oid = o.getAttribute("data-todo-id");
+                if (oid) setTodoOpen(ds, oid, false);
+              }
             });
           }
-          li.classList.toggle("open");
+          const nextOpen = !li.classList.contains("open");
+          li.classList.toggle("open", nextOpen);
+          if (tid) setTodoOpen(ds, tid, nextOpen, siblings);
+        });
+      });
+      root.querySelectorAll(".rx-wake-save").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const tid = btn.getAttribute("data-wake-tid");
+          const ds = btn.getAttribute("data-wake-date") || state.date;
+          const inp = btn.closest(".rx-todo-act")?.querySelector(".rx-wake-actual");
+          const wake = inp && inp.value;
+          if (!wake) {
+            alert("请先填实际起床时间");
+            return;
+          }
+          try {
+            await saveWakeActual(ds, tid, wake);
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-rx-defer]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const tid = btn.getAttribute("data-rx-defer");
+          const ds = btn.getAttribute("data-date") || state.date;
+          const blockSeal = btn.getAttribute("data-block-seal") === "1";
+          const skillSlide = btn.getAttribute("data-skill-slide") === "1";
+          const msg = skillSlide
+            ? "学习整轨顺延？明天续同一课，不会叠新课。"
+            : blockSeal
+              ? "挪到明天？明日会出现「昨日延后」。注意：再延将超额度，今日无法落印。"
+              : "挪到明天？今日算已处理，明日会出现「昨日延后」。";
+          if (!confirm(msg)) return;
+          try {
+            await deferTodo(ds, tid);
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
+      root.querySelectorAll("[data-rx-skill-skip]").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const ds = (state.day && state.day.date) || state.date;
+          if (!confirm("今天学不动？学习整轨顺延，明天续同一课，行政/求职不动。")) return;
+          try {
+            await skillSkipDay(ds);
+          } catch (err) {
+            alert(String(err.message || err));
+          }
         });
       });
       /* 晚间手风琴：更多记录 ↔ 子项均可独立收起；状态记 localStorage */
@@ -1215,6 +1866,53 @@
             state.draftPath = alertN
               ? `已写草稿：${res.path} · ${alertN} 条人生对照提醒`
               : `已写草稿：${res.path}`;
+            state.review = res;
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const selfSave = root.querySelector("#rx-self-save");
+      if (selfSave) {
+        selfSave.addEventListener("click", async () => {
+          try {
+            const res = await api(opts.base(), `/api/rixin/review-self`, {
+              method: "POST",
+              body: JSON.stringify({
+                anchor: state.anchor,
+                progress: (root.querySelector("#rx-self-progress") || {}).value || "",
+                blocker: (root.querySelector("#rx-self-blocker") || {}).value || "",
+                next: (root.querySelector("#rx-self-next") || {}).value || "",
+              }),
+            });
+            state.review = res.review || state.review;
+            const hint = root.querySelector("#rx-self-hint");
+            if (hint) hint.textContent = "已保存";
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+      const propApply = root.querySelector("#rx-prop-apply");
+      if (propApply) {
+        propApply.addEventListener("click", async () => {
+          const ids = [...root.querySelectorAll("[data-rx-prop]:checked:not(:disabled)")].map((el) =>
+            el.getAttribute("data-rx-prop")
+          );
+          if (!ids.length) {
+            alert("请先勾选要应用的提案");
+            return;
+          }
+          if (!confirm(`确认应用 ${ids.length} 条提案？会改写 plan.yaml（起床时刻 / 降频 notes）。`)) return;
+          try {
+            const res = await api(opts.base(), `/api/rixin/review-apply`, {
+              method: "POST",
+              body: JSON.stringify({ anchor: state.anchor, proposal_ids: ids }),
+            });
+            state.review = res.review || state.review;
+            const fails = ((res.review && res.review.apply_results) || []).filter((x) => !x.ok);
+            if (fails.length) alert("部分失败：" + fails.map((f) => f.error || f.id).join("；"));
             softRerender();
           } catch (err) {
             alert(String(err.message || err));
@@ -1403,6 +2101,10 @@
       async enterWeek() {
         state.view = "week";
         await loadWeek(state.anchor || undefined);
+      },
+      async enterManage() {
+        state.view = "manage";
+        await loadManage();
       },
     };
   }
