@@ -532,7 +532,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m29"></script>
+  <script src="__BASE__/static/rixin.js?v=m30"></script>
   <script src="__BASE__/static/app.js?v=m11"></script>
 </body>
 </html>

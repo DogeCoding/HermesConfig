@@ -28,31 +28,33 @@ METRIC_FIELDS = [
 ]
 METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet/收支类别 单独处理
 DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
-# 日收支类别（一天一笔；非常用走 note）
-EXPENSE_CATS = {"food", "transit", "housing", "daily", "betel_smoke", "other_out"}
+# 日花费类别 = 周信封四类（对齐管理页用钱）
+EXPENSE_CATS = {"food", "betel_smoke", "fun", "other"}
 INCOME_CATS = {"job", "gig", "benefit", "other_in"}
 EXPENSE_CAT_ZH = {
-    "food": "餐饮", "transit": "交通", "housing": "住房",
-    "daily": "日用", "betel_smoke": "槟榔烟", "other_out": "其他",
+    "food": "餐饮", "betel_smoke": "烟槟榔", "fun": "娱乐", "other": "其他",
 }
 INCOME_CAT_ZH = {
     "job": "工资", "gig": "兼职", "benefit": "补助提取", "other_in": "其他",
 }
-# 用钱信封（已确认方案）：支出类别 → 信封
-ENVELOPE_IDS = ("rent", "living", "buffer", "optional")
+# 用钱信封（不配房租）：餐饮 / 烟槟榔 / 娱乐 / 其他
+ENVELOPE_IDS = ("food", "betel_smoke", "fun", "other")
 ENVELOPE_ZH = {
-    "rent": "房租账单",
-    "living": "吃饭出行",
-    "buffer": "保底",
-    "optional": "可选",
+    "food": "餐饮",
+    "betel_smoke": "烟槟榔",
+    "fun": "娱乐",
+    "other": "其他",
 }
 EXPENSE_TO_ENVELOPE = {
-    "housing": "rent",
-    "food": "living",
-    "transit": "living",
-    "daily": "living",
-    "betel_smoke": "optional",
-    "other_out": "optional",
+    "food": "food",
+    "betel_smoke": "betel_smoke",
+    "fun": "fun",
+    "other": "other",
+    # 旧日志类别归入「其他」
+    "other_out": "other",
+    "transit": "other",
+    "housing": "other",
+    "daily": "other",
 }
 
 
@@ -71,7 +73,7 @@ def normalize_expenses(metrics: dict | None) -> list[dict]:
                 amt = 0
             cat = str(item.get("cat") or "")
             if cat and cat not in EXPENSE_CATS:
-                cat = "other_out"
+                cat = EXPENSE_TO_ENVELOPE.get(cat, "other")
             note = str(item.get("note") or "")[:80]
             # 保留空行作「加一笔」草稿；合计仍只加 amount
             out.append({"amount": amt, "cat": cat, "note": note})
@@ -83,7 +85,7 @@ def normalize_expenses(metrics: dict | None) -> list[dict]:
             amt = 0
         cat = str(m.get("expense_cat") or "")
         if cat and cat not in EXPENSE_CATS:
-            cat = "other_out"
+            cat = EXPENSE_TO_ENVELOPE.get(cat, "other")
         note = str(m.get("expense_note") or "")[:80]
         if amt or cat or note:
             return [{"amount": amt, "cat": cat, "note": note}]
@@ -934,9 +936,15 @@ def _spent_by_envelope_range(chiron: Path, start: date, end: date) -> dict[str, 
             continue
         for row in normalize_expenses(m):
             cat = str(row.get("cat") or "")
-            eid = EXPENSE_TO_ENVELOPE.get(cat, "optional")
+            eid = EXPENSE_TO_ENVELOPE.get(cat, "other")
             spent[eid] = spent.get(eid, 0) + int(row.get("amount") or 0)
     return spent
+
+
+def _normalize_week_allocated(raw: dict | None) -> dict[str, int]:
+    """只保留现行四信封；旧 rent/living 等键丢弃。"""
+    src = raw if isinstance(raw, dict) else {}
+    return {e: max(0, int(src.get(e) or 0)) for e in ENVELOPE_IDS}
 
 
 def _week_envelope_row(ledger: dict, week_start: date) -> dict:
@@ -945,17 +953,8 @@ def _week_envelope_row(ledger: dict, week_start: date) -> dict:
     key = week_start.isoformat()
     row = weeks.get(key)
     if isinstance(row, dict):
-        return row
-    # 兼容旧版扁平 allocated → 迁入本周一次
-    legacy = env.get("allocated")
-    if isinstance(legacy, dict) and any(int(legacy.get(e) or 0) for e in ENVELOPE_IDS):
-        row = {
-            "budget": sum(max(0, int(legacy.get(e) or 0)) for e in ENVELOPE_IDS),
-            "allocated": {e: max(0, int(legacy.get(e) or 0)) for e in ENVELOPE_IDS},
-        }
-        weeks[key] = row
-        env.pop("allocated", None)
-        env.pop("as_of", None)
+        row["allocated"] = _normalize_week_allocated(row.get("allocated"))
+        row["budget"] = max(0, int(row.get("budget") or 0))
         return row
     row = {"budget": 0, "allocated": {e: 0 for e in ENVELOPE_IDS}}
     weeks[key] = row
@@ -1043,16 +1042,11 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
             "spent": use,
             "remaining": alloc - use,
         })
-    next_due = (ledger.get("envelopes") or {}).get("next_due") or {}
-    due_amt = max(0, int(next_due.get("amount") or 0))
-    gap = max(0, due_amt - now_cash) if due_amt else 0
     week_left = budget - spent_sum if budget else None
     if budget > 0:
         line = f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left}"
     else:
         line = "本周能支配未设 · 去管理页按周分配"
-    if due_amt:
-        line += f"；离{next_due.get('label') or '下一笔应付'}还差 {gap}"
     return {
         "week_start": ws.isoformat(),
         "week_end": we.isoformat(),
@@ -1065,12 +1059,6 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
         "allocated_sum": allocated_sum,
         "unallocated": max(0, budget - allocated_sum) if budget else now_cash - allocated_sum,
         "envelopes": envelopes,
-        "next_due": {
-            "label": next_due.get("label") or "",
-            "amount": due_amt,
-            "date": next_due.get("date"),
-            "gap": gap,
-        },
         "line": line,
     }
 
@@ -1915,7 +1903,9 @@ def write_review_draft(chiron: Path, anchor: date | None = None) -> dict:
         week_inc += int(dm.get("income") or 0)
         for item in normalize_expenses(dm):
             amt = int(item.get("amount") or 0)
-            cat = str(item.get("cat") or "other_out") or "other_out"
+            cat = str(item.get("cat") or "other") or "other"
+            if cat not in EXPENSE_CATS:
+                cat = EXPENSE_TO_ENVELOPE.get(cat, "other")
             week_exp += amt
             by_cat[cat] = by_cat.get(cat, 0) + amt
             if cat == "betel_smoke":

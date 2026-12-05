@@ -28,11 +28,9 @@
   /* 收支常用类；非常用写备注。花费可多笔自由金额，汇总进 metrics.expense */
   const EXPENSE_CATS = [
     { id: "food", zh: "餐饮" },
-    { id: "transit", zh: "交通" },
-    { id: "housing", zh: "住房" },
-    { id: "daily", zh: "日用" },
-    { id: "betel_smoke", zh: "槟榔烟" },
-    { id: "other_out", zh: "其他" },
+    { id: "betel_smoke", zh: "烟槟榔" },
+    { id: "fun", zh: "娱乐" },
+    { id: "other", zh: "其他" },
   ];
   const INCOME_CATS = [
     { id: "job", zh: "工资" },
@@ -1642,14 +1640,14 @@
           );
           if (budget == null) return;
           const cur = Object.fromEntries((money.envelopes || []).map((e) => [e.id, e.allocated || 0]));
-          const rent = prompt("房租账单信封", String(cur.rent || 0));
-          if (rent == null) return;
-          const living = prompt("吃饭出行信封", String(cur.living || 0));
-          if (living == null) return;
-          const buffer = prompt("保底信封", String(cur.buffer || 0));
-          if (buffer == null) return;
-          const optional = prompt("可选信封", String(cur.optional || 0));
-          if (optional == null) return;
+          const food = prompt("餐饮信封", String(cur.food || 0));
+          if (food == null) return;
+          const betel = prompt("烟槟榔信封", String(cur.betel_smoke || 0));
+          if (betel == null) return;
+          const fun = prompt("娱乐信封", String(cur.fun || 0));
+          if (fun == null) return;
+          const other = prompt("其他信封", String(cur.other || 0));
+          if (other == null) return;
           try {
             const res = await api(opts.base(), "/api/rixin/ledger/envelopes", {
               method: "POST",
@@ -1657,12 +1655,11 @@
                 week_start: weekStart || null,
                 budget: Number(budget) || 0,
                 allocated: {
-                  rent: Number(rent) || 0,
-                  living: Number(living) || 0,
-                  buffer: Number(buffer) || 0,
-                  optional: Number(optional) || 0,
+                  food: Number(food) || 0,
+                  betel_smoke: Number(betel) || 0,
+                  fun: Number(fun) || 0,
+                  other: Number(other) || 0,
                 },
-                next_due: money.next_due && money.next_due.amount ? money.next_due : undefined,
               }),
             });
             if (state.manage) state.manage.money = res.envelopes;
