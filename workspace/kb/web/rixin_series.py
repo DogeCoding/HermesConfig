@@ -218,23 +218,21 @@ def series_tasks(chiron: Path, series: dict, week_start: date) -> list[dict]:
     return items
 
 
-def workbench_bundle(
+def workbench_fields(
     chiron: Path,
     week_start: date | None = None,
     selected: str | None = None,
-) -> dict:
-    base = rixin_manage.manage_bundle(chiron, week_start)
+) -> tuple[list[dict], dict]:
+    """返回 (registry, workbench)。供 manage_bundle 组装，避免循环引用。"""
     data = rixin_manage.load_manage(chiron, week_start)
     ws = rixin_manage.week_monday(week_start)
     reg = ensure_registry(data)
-    # persist registry if newly seeded
     if data.get("registry") != reg:
         data["registry"] = reg
         rixin_manage.save_manage(chiron, data)
     sel = selected or (reg[0]["id"] if reg else None)
     series_meta = next((x for x in reg if x.get("id") == sel), None)
     tasks = series_tasks(chiron, series_meta or {}, ws) if series_meta else []
-    # 路径统计：习惯卡按 instances；步骤按条
     path_total = 0
     path_done = 0
     for t in tasks:
@@ -252,8 +250,7 @@ def workbench_bundle(
         if not t.get("habit") and t.get("date") == today_iso and not t.get("done")
     )
     window_end = (rixin_store.rixin_today() + timedelta(days=PATH_DAYS - 1)).isoformat()
-    base["registry"] = reg
-    base["workbench"] = {
+    wb = {
         "selected": sel,
         "series": series_meta,
         "mode": "habit" if (series_meta or {}).get("id") == "body" or (series_meta or {}).get("kind") == "habit" else "path",
@@ -266,7 +263,16 @@ def workbench_bundle(
         "today_due": today_n,
         "steps": len([t for t in tasks if not t.get("habit")]),
     }
-    return base
+    return reg, wb
+
+
+def workbench_bundle(
+    chiron: Path,
+    week_start: date | None = None,
+    selected: str | None = None,
+) -> dict:
+    """完整管理包（含日历/用钱），内部走 manage_bundle。"""
+    return rixin_manage.manage_bundle(chiron, week_start, selected=selected)
 
 
 def update_plan_todo(

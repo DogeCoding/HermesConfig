@@ -130,17 +130,14 @@ def save_manage(chiron: Path, data: dict) -> dict:
 
 def manage_bundle(chiron: Path, week_start: date | None = None, selected: str | None = None) -> dict:
     import rixin_series
-    # workbench_bundle 会再 load；此处先出基础字段，避免循环时重复算日历
     data = load_manage(chiron, week_start)
     ws = week_monday(week_start)
     preview = rixin_calendar.diff_calendar(chiron, ws)
     sync = dict(data.get("sync") or {})
     sync["dirty"] = bool(preview.get("dirty"))
     sync["counts"] = preview.get("counts") or {}
-    reg = rixin_series.ensure_registry(data)
-    sel = selected or (reg[0]["id"] if reg else None)
-    meta = next((x for x in reg if x.get("id") == sel), None)
-    tasks = rixin_series.series_tasks(chiron, meta or {}, ws) if meta else []
+    sync["last_write"] = (data.get("sync") or {}).get("last_write")
+    reg, workbench = rixin_series.workbench_fields(chiron, week_start, selected=selected)
     return {
         "week_start": data["week_start"],
         "updated": data.get("updated"),
@@ -152,18 +149,7 @@ def manage_bundle(chiron: Path, week_start: date | None = None, selected: str | 
         "calendar_enabled": bool(preview.get("calendar_enabled")),
         "calendar_name": preview.get("calendar") or "日新",
         "calendar_error": preview.get("cli_error"),
-        "workbench": {
-            "selected": sel,
-            "series": meta,
-            "tasks": tasks,
-            "done": sum(1 for x in tasks if x.get("done")),
-            "total": len(tasks),
-            "drift": sum(1 for x in tasks if x.get("drift")),
-            "today_due": sum(
-                1 for x in tasks
-                if x.get("date") == rixin_store.rixin_today().isoformat() and not x.get("done")
-            ),
-        },
+        "workbench": workbench,
     }
 
 
