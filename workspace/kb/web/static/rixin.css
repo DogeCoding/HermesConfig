@@ -285,6 +285,73 @@
   margin-right: 0.35rem; vertical-align: 0.1rem;
 }
 
+/* —— 周历随手记（整宽输入，勿套 rx-chip-input 窄宽） —— */
+.rx-capture {
+  margin: 1.1rem 0 0;
+  padding: 0.85rem 0 0.2rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.rx-capture-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+.rx-capture-head > label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rx-capture-head > .rx-hint { margin: 0; width: auto; }
+.rx-capture textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 5.2rem;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface-input, var(--surface));
+  color: var(--ink);
+  font-family: var(--font-ui, inherit);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  field-sizing: content;
+}
+.rx-capture textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.rx-capture textarea::placeholder { color: var(--ink-faint); }
+.rx-capture-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.8rem;
+}
+.rx-capture-foot > .rx-hint { margin: 0; width: auto; flex: 1 1 10rem; }
+.rx-capture-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-left: auto;
+}
+.rx-capture-status {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  min-height: 1em;
+}
+.rx-capture-status:not(:empty) { color: var(--accent); }
+
 /* —— 今日回顾（侧滑内） —— */
 .rx-evening { margin: 0; border: 0; padding: 0; }
 .rx-week-sum.rx-evening {
@@ -722,6 +789,16 @@
     min-height: 2.5rem;
   }
   .rx-hint { font-size: 0.74rem; line-height: 1.4; width: 100%; margin-top: 0.15rem; }
+  .rx-capture { margin-top: 1.35rem; padding-top: 1rem; gap: 0.65rem; }
+  .rx-capture-head > label { font-size: 1.05rem; }
+  .rx-capture textarea {
+    min-height: 6.2rem;
+    font-size: 1rem;
+    padding: 0.85rem 0.95rem;
+    border-radius: 12px;
+  }
+  .rx-capture-foot { align-items: flex-start; }
+  .rx-capture-actions { width: 100%; justify-content: flex-end; }
   .rx-acc-h { padding: 0.75rem 0.15rem; font-size: 0.92rem; }
   .rx-chip { font-size: 0.72rem; padding: 0.14rem 0.5rem; }
 

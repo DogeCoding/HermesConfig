@@ -940,12 +940,19 @@
         ${filterBar}
         <div class="rx-week-strip">${cells}</div>
         ${detail}
-        <form id="rx-capture" class="rx-evening" style="margin:0.75rem 0">
-          <label for="rx-capture-text">周复盘 · 随手记</label>
-          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="这周值得带回复盘的事（一句即可）"></textarea>
-          <button class="rx-save" type="submit">丢进本周素材</button>
-          <p class="rx-hint" style="margin:0.35rem 0 0">不是今日日记。日课感受请用「今日 → 写今日回顾」。这里只往本周复盘里塞碎片，周日生成草稿时会带上。</p>
-          <span role="status"></span>
+        <form id="rx-capture" class="rx-capture" autocomplete="off">
+          <div class="rx-capture-head">
+            <label for="rx-capture-text">周复盘 · 随手记</label>
+            <span class="rx-hint">塞一句碎片，周日草稿会带上</span>
+          </div>
+          <textarea id="rx-capture-text" rows="3" maxlength="1000" required placeholder="这周值得带回复盘的事…"></textarea>
+          <div class="rx-capture-foot">
+            <p class="rx-hint">日课感受请用「今日 → 写今日回顾」</p>
+            <div class="rx-capture-actions">
+              <span class="rx-capture-status" role="status"></span>
+              <button class="rx-save" type="submit">丢进本周素材</button>
+            </div>
+          </div>
         </form>
         ${reviewPanelHtml()}
         ${summary}
@@ -1414,16 +1421,27 @@
       const capture = root.querySelector("#rx-capture");
       if (capture) {
         const input = capture.querySelector("textarea");
-        const button = capture.querySelector("button");
+        const button = capture.querySelector('button[type="submit"]');
         const status = capture.querySelector("[role=status]");
         let requestId;
-        input.addEventListener("input", () => { requestId = undefined; });
+        let statusTimer;
+        const setStatus = (msg) => {
+          if (!status) return;
+          status.textContent = msg || "";
+          clearTimeout(statusTimer);
+          if (msg) statusTimer = setTimeout(() => { status.textContent = ""; }, 2400);
+        };
+        input.addEventListener("input", () => {
+          requestId = undefined;
+          if (status && status.textContent) setStatus("");
+        });
         capture.addEventListener("submit", async (event) => {
           event.preventDefault();
           const text = input.value.trim();
           if (!text || button.disabled) return;
           button.disabled = true;
           input.readOnly = true;
+          setStatus("保存中…");
           try {
             requestId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
               byte.toString(16).padStart(2, "0")
@@ -1434,9 +1452,10 @@
             });
             input.value = "";
             requestId = undefined;
-            status.textContent = "已保存";
+            setStatus("已丢进本周素材");
+            input.focus();
           } catch {
-            status.textContent = "保存失败，请稍后重试";
+            setStatus("保存失败，请稍后重试");
           } finally {
             input.readOnly = false;
             button.disabled = false;
