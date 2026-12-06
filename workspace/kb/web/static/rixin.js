@@ -30,6 +30,7 @@
     { id: "food", zh: "餐饮" },
     { id: "betel_smoke", zh: "烟槟榔" },
     { id: "fun", zh: "娱乐" },
+    { id: "ai", zh: "AI订阅" },
     { id: "other", zh: "其他" },
   ];
   const INCOME_CATS = [
@@ -1125,7 +1126,8 @@
           <div class="rx-env-cell"><span class="rx-hint">账面</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
           <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
           ${envRows}
-          <p class="rx-hint" style="grid-column:1/-1">${esc(money.line || "按周设置能支配，再拆进四个信封")}</p>
+          <p class="rx-hint" style="grid-column:1/-1">${esc(money.line || "按周设置能支配，再拆进信封（含 AI订阅）")}</p>
+          ${(money.ai_month && money.ai_month.line) ? `<p class="rx-hint" style="grid-column:1/-1">${esc(money.ai_month.line)}（今日记账选「AI订阅」）</p>` : ""}
           <button type="button" class="ghost" data-mgmt-money-open style="grid-column:1/-1">设置用钱</button>
           <div style="grid-column:1/-1">${moneySheet}</div>
         </section>

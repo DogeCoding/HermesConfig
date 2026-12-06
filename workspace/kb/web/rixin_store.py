@@ -28,27 +28,33 @@ METRIC_FIELDS = [
 ]
 METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet/收支类别 单独处理
 DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
-# 日花费类别 = 周信封四类（对齐管理页用钱）
-EXPENSE_CATS = {"food", "betel_smoke", "fun", "other"}
+# 日花费类别 = 周信封（对齐管理页用钱）；含月度 AI 订阅/购买
+EXPENSE_CATS = {"food", "betel_smoke", "fun", "ai", "other"}
 INCOME_CATS = {"job", "gig", "benefit", "other_in"}
 EXPENSE_CAT_ZH = {
-    "food": "餐饮", "betel_smoke": "烟槟榔", "fun": "娱乐", "other": "其他",
+    "food": "餐饮",
+    "betel_smoke": "烟槟榔",
+    "fun": "娱乐",
+    "ai": "AI订阅",
+    "other": "其他",
 }
 INCOME_CAT_ZH = {
     "job": "工资", "gig": "兼职", "benefit": "补助提取", "other_in": "其他",
 }
-# 用钱信封（不配房租）：餐饮 / 烟槟榔 / 娱乐 / 其他
-ENVELOPE_IDS = ("food", "betel_smoke", "fun", "other")
+# 用钱信封（不配房租）：餐饮 / 烟槟榔 / 娱乐 / AI订阅 / 其他
+ENVELOPE_IDS = ("food", "betel_smoke", "fun", "ai", "other")
 ENVELOPE_ZH = {
     "food": "餐饮",
     "betel_smoke": "烟槟榔",
     "fun": "娱乐",
+    "ai": "AI订阅",
     "other": "其他",
 }
 EXPENSE_TO_ENVELOPE = {
     "food": "food",
     "betel_smoke": "betel_smoke",
     "fun": "fun",
+    "ai": "ai",
     "other": "other",
     # 旧日志类别归入「其他」
     "other_out": "other",
@@ -942,9 +948,26 @@ def _spent_by_envelope_range(chiron: Path, start: date, end: date) -> dict[str, 
 
 
 def _normalize_week_allocated(raw: dict | None) -> dict[str, int]:
-    """只保留现行四信封；旧 rent/living 等键丢弃。"""
+    """只保留现行信封；旧 rent/living 等键丢弃。"""
     src = raw if isinstance(raw, dict) else {}
     return {e: max(0, int(src.get(e) or 0)) for e in ENVELOPE_IDS}
+
+
+def ai_month_spent(chiron: Path, day: date | None = None) -> dict:
+    """自然月 AI 订阅/购买已花（日志 cat=ai）。"""
+    d = day or rixin_today()
+    start = date(d.year, d.month, 1)
+    if d.month == 12:
+        end = date(d.year, 12, 31)
+    else:
+        end = date(d.year, d.month + 1, 1) - timedelta(days=1)
+    spent_map = _spent_by_envelope_range(chiron, start, end)
+    amt = int(spent_map.get("ai") or 0)
+    return {
+        "month": f"{d.year:04d}-{d.month:02d}",
+        "spent": amt,
+        "line": f"本月 AI 已花 {amt}",
+    }
 
 
 def _week_envelope_row(ledger: dict, week_start: date) -> dict:
@@ -969,7 +992,7 @@ def update_envelopes(
     week_start: date | str | None = None,
     budget: int | None = None,
 ) -> dict:
-    """按周写入「能支配」预算与四信封；信封合计 ≤ 本周预算 ≤ 账面可支配。"""
+    """按周写入「能支配」预算与信封（含 AI订阅）；信封合计 ≤ 本周预算 ≤ 账面可支配。"""
     ledger = load_ledger(chiron)
     now_cash, _ = cash_now(chiron)
     if isinstance(week_start, str) and week_start:
@@ -1013,7 +1036,7 @@ def update_envelopes(
 
 
 def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
-    """本周能支配 + 四信封剩余（支出按自然周统计）+ 离下一笔应付差额。"""
+    """本周能支配 + 信封剩余（支出按自然周统计）+ 本月 AI 已花。"""
     ledger = load_ledger(chiron)
     now_cash, burn = cash_now(chiron)
     if isinstance(week_start, str) and week_start:
@@ -1043,10 +1066,11 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
             "remaining": alloc - use,
         })
     week_left = budget - spent_sum if budget else None
+    ai_m = ai_month_spent(chiron)
     if budget > 0:
-        line = f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left}"
+        line = f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left} · {ai_m['line']}"
     else:
-        line = "本周能支配未设 · 去管理页按周分配"
+        line = f"本周能支配未设 · 去管理页按周分配 · {ai_m['line']}"
     return {
         "week_start": ws.isoformat(),
         "week_end": we.isoformat(),
@@ -1059,6 +1083,7 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
         "allocated_sum": allocated_sum,
         "unallocated": max(0, budget - allocated_sum) if budget else now_cash - allocated_sum,
         "envelopes": envelopes,
+        "ai_month": ai_m,
         "line": line,
     }
 
