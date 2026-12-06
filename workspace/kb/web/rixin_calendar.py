@@ -29,6 +29,12 @@ TRACK_HOUR = {
     "build": 17,
 }
 
+# 日历同步窗口：本周一起算 14 天（覆盖重排到下周的任务）
+SYNC_DAYS = 14
+# 默认提醒：普通事项提前 15 分钟；起床在整点响
+DEFAULT_ALARM_MINUTES = [-15]
+WAKE_ALARM_MINUTES = [0]
+
 
 def _cli_ready() -> tuple[bool, str]:
     if not CLI.is_file():
@@ -59,7 +65,7 @@ def _desired_from_manage(chiron: Path, week_start: date) -> dict[str, dict]:
                     hh, mm = [int(x) for x in t.split(":")[:2]]
                 except ValueError:
                     hh, mm = 9, 0
-                for n in range(7):
+                for n in range(SYNC_DAYS):
                     d = week_start + timedelta(days=n)
                     start = datetime(d.year, d.month, d.day, hh, mm, tzinfo=TZ)
                     end = start + timedelta(minutes=15)
@@ -71,6 +77,7 @@ def _desired_from_manage(chiron: Path, week_start: date) -> dict[str, dict]:
                         "end": _iso(end),
                         "notes": f"系列 {sid} · 固定",
                         "source": "manage",
+                        "alarmMinutes": list(DEFAULT_ALARM_MINUTES),
                     }
                 continue
             ds = r.get("date")
@@ -97,15 +104,24 @@ def _desired_from_manage(chiron: Path, week_start: date) -> dict[str, dict]:
                 "end": _iso(end),
                 "notes": "\n".join(f"- {s}" for s in steps) if steps else f"系列 {sid}",
                 "source": "manage",
+                "alarmMinutes": list(DEFAULT_ALARM_MINUTES),
             }
     return out
+
+
+def _alarm_for_todo(todo: dict) -> list[int]:
+    kind = str(todo.get("kind") or "")
+    title = str(todo.get("title") or "")
+    if kind == "habit" or "起床" in title:
+        return list(WAKE_ALARM_MINUTES)
+    return list(DEFAULT_ALARM_MINUTES)
 
 
 def _desired_from_plan(chiron: Path, week_start: date) -> dict[str, dict]:
     plan = rixin_store.load_plan(chiron)
     days = plan.get("days") or []
     out: dict[str, dict] = {}
-    want = {(week_start + timedelta(days=n)).isoformat() for n in range(7)}
+    want = {(week_start + timedelta(days=n)).isoformat() for n in range(SYNC_DAYS)}
     used: dict[str, int] = {}
     for day in days:
         ds = str(day.get("date") or "")[:10]
@@ -115,9 +131,17 @@ def _desired_from_plan(chiron: Path, week_start: date) -> dict[str, dict]:
             d = date.fromisoformat(ds)
         except ValueError:
             continue
+        log = rixin_store.load_log(chiron, ds)
+        state = log.get("todos") or {}
         for todo in day.get("todos") or []:
             tid = str(todo.get("id") or "")
             if not tid:
+                continue
+            st = state.get(tid) or {}
+            # 已完成 / 已顺延：不进日历，避免旧债与重复
+            if st.get("deferred"):
+                continue
+            if st.get("done") and not st.get("deferred"):
                 continue
             title = str(todo.get("title") or "").strip() or tid
             track = str(todo.get("track") or "job")
@@ -136,6 +160,7 @@ def _desired_from_plan(chiron: Path, week_start: date) -> dict[str, dict]:
             ref = todo.get("ref_label") or todo.get("ref_u") or ""
             if ref:
                 notes = (notes + f"\n{ref}").strip()
+            alarms = _alarm_for_todo(todo)
             out[uid] = {
                 "uid": uid,
                 "title": title,
@@ -143,6 +168,7 @@ def _desired_from_plan(chiron: Path, week_start: date) -> dict[str, dict]:
                 "end": _iso(end),
                 "notes": notes,
                 "source": "plan",
+                "alarmMinutes": alarms,
             }
     return out
 
@@ -156,12 +182,14 @@ def desired_events(chiron: Path, week_start: date | None = None) -> dict[str, di
 
 
 def _fingerprint(ev: dict) -> str:
+    alarms = ev.get("alarmMinutes") or DEFAULT_ALARM_MINUTES
     return "|".join(
         [
             str(ev.get("title") or ""),
             str(ev.get("start") or ""),
             str(ev.get("end") or ""),
             str(ev.get("notes") or "")[:120],
+            ",".join(str(x) for x in alarms),
         ]
     )
 
@@ -251,6 +279,7 @@ def write_calendar(chiron: Path, week_start: date | None = None) -> dict:
                 "start": row["start"],
                 "end": row["end"],
                 "notes": row.get("notes") or "",
+                "alarmMinutes": row.get("alarmMinutes") or list(DEFAULT_ALARM_MINUTES),
             }
         )
     for row in preview["deletes"]:

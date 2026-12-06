@@ -8,6 +8,8 @@ struct Op: Codable {
     let start: String?
     let end: String?
     let notes: String?
+    /// 相对开始时间的提醒（分钟，负数=提前）。缺省 15 分钟前。
+    let alarmMinutes: [Int]?
 }
 
 struct Request: Codable {
@@ -92,9 +94,10 @@ func ensureCalendar(store: EKEventStore, name: String) -> EKCalendar {
     let cal = EKCalendar(for: .event, eventStore: store)
     cal.title = name
     let sources = store.sources
-    let local = sources.first(where: { $0.sourceType == .local })
+    // 优先 iCloud/CalDAV，否则 iPhone 小组件看不到
     let calDAV = sources.first(where: { $0.sourceType == .calDAV })
-    cal.source = local ?? calDAV ?? store.defaultCalendarForNewEvents?.source ?? sources[0]
+    let local = sources.first(where: { $0.sourceType == .local })
+    cal.source = calDAV ?? local ?? store.defaultCalendarForNewEvents?.source ?? sources[0]
     do { try store.saveCalendar(cal, commit: true) }
     catch { fail("create calendar: \(error)") }
     return cal
@@ -132,6 +135,9 @@ func apply() {
             ev.endDate = end
             let body = op.notes ?? ""
             ev.notes = body.contains(marker) ? body : (body.isEmpty ? marker : body + "\n\n" + marker)
+            // 提醒：默认提前 15 分钟；可传多个相对偏移（分钟，负=提前）
+            let mins = (op.alarmMinutes?.isEmpty == false) ? op.alarmMinutes! : [-15]
+            ev.alarms = mins.map { EKAlarm(relativeOffset: TimeInterval($0 * 60)) }
             do {
                 try store.save(ev, span: .thisEvent, commit: false)
                 out.append(OpResult(uid: op.uid, op: "upsert", ok: true, eventId: ev.eventIdentifier, error: nil))
