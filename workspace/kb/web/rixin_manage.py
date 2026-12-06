@@ -111,6 +111,8 @@ def load_manage(chiron: Path, week_start: date | None = None) -> dict:
     data.setdefault("unscheduled", [])
     data.setdefault("sync", {"dirty": False, "last_write": None, "events": {}})
     _ensure_body_fixed(data)
+    if data.pop("__registry_dirty", False):
+        save_manage(chiron, data)
     return data
 
 

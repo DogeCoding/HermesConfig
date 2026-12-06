@@ -1065,6 +1065,10 @@ button { font: inherit; cursor: pointer; }
   width: 100%;
   box-sizing: border-box;
 }
+/* 日新「今日 / 管理」等连续按钮要有间隔，避免粘在一起 */
+.side-section .dim-btn + .dim-btn {
+  margin-top: 0.5rem;
+}
 .dim-btn {
   background: var(--bg-elev);
   border: 1px solid var(--line);

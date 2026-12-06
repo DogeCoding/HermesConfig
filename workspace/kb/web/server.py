@@ -422,7 +422,7 @@ INDEX_HTML = """<!doctype html>
   <title>Chiron</title>
   <!-- 本地样式优先：手机经 Tailscale/中继时 Google Fonts 常超时，勿挡首屏 -->
   <link rel="stylesheet" href="__BASE__/static/vendor/github-dark.min.css"/>
-  <link rel="stylesheet" href="__BASE__/static/app.css?v=m8"/>
+  <link rel="stylesheet" href="__BASE__/static/app.css?v=m9"/>
   <link rel="stylesheet" href="__BASE__/static/rixin.css?v=m22"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -534,7 +534,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m35"></script>
+  <script src="__BASE__/static/rixin.js?v=m36"></script>
   <script src="__BASE__/static/app.js?v=m11"></script>
 </body>
 </html>

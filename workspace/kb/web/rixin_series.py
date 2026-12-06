@@ -16,10 +16,48 @@ import rixin_manage
 import rixin_store
 
 DEFAULT_REGISTRY = [
-    {"id": "interview", "zh": "面试", "goal": "", "tracks": ["job"], "kind": "review"},
-    {"id": "body", "zh": "身体", "goal": "", "tracks": ["body"], "kind": "habit", "fixed": True},
-    {"id": "income", "zh": "进账", "goal": "", "tracks": ["gig", "job"], "kinds": ["apply", "outreach", "code"], "kind": "apply"},
-    {"id": "learn", "zh": "学习", "goal": "", "tracks": ["skill"], "kind": "read"},
+    {
+        "id": "interview",
+        "zh": "面试",
+        "goal": "WEEX 移动端面试窗：盘口/并发、SwiftUI、性能与 STAR，按日推进到一面/二面。",
+        "graph_id": "career-interview",
+        "node_id": "career.campaign.202612",
+        "graph_zh": "求职 · 本月战役",
+        "tracks": ["job"],
+        "kind": "review",
+    },
+    {
+        "id": "body",
+        "zh": "身体",
+        "goal": "睡眠矫正（起床锚点）+ 减脂训练；漏打不追债，从今天继续。",
+        "graph_id": "life",
+        "node_id": "life.body",
+        "graph_zh": "人生 · 身",
+        "tracks": ["body"],
+        "kind": "habit",
+        "fixed": True,
+    },
+    {
+        "id": "income",
+        "zh": "进账",
+        "goal": "面试窗外的轻量进账：投递/客栈/回消息；不冲垮面试主线。",
+        "graph_id": "getmoney",
+        "node_id": "getmoney.root",
+        "graph_zh": "GetMoney",
+        "tracks": ["gig", "job"],
+        "kinds": ["apply", "outreach", "code"],
+        "kind": "apply",
+    },
+    {
+        "id": "learn",
+        "zh": "学习",
+        "goal": "面试窗外的只读薄课（Flutter / Agent），对照岗位补洞，不叠大课。",
+        "graph_id": "agent",
+        "node_id": "agent.career-map",
+        "graph_zh": "Agent · 岗位地图",
+        "tracks": ["skill"],
+        "kind": "read",
+    },
 ]
 
 AGENT = Path(__file__).resolve().parent / "series_agent.mjs"
@@ -40,16 +78,36 @@ def ensure_registry(data: dict) -> list[dict]:
     if not isinstance(reg, list) or not reg:
         reg = [dict(x) for x in DEFAULT_REGISTRY]
         data["registry"] = reg
-    # ensure series buckets exist
+    defaults = {str(x.get("id")): x for x in DEFAULT_REGISTRY if x.get("id")}
+    # ensure series buckets exist；补全缺省目标/图谱挂钩
     series = data.setdefault("series", {})
+    dirty = False
     for item in reg:
         sid = str(item.get("id") or "")
         if not sid:
             continue
+        dflt = defaults.get(sid) or {}
+        for key in ("goal", "graph_id", "node_id", "graph_zh"):
+            if not item.get(key) and dflt.get(key):
+                item[key] = dflt[key]
+                dirty = True
         series.setdefault(sid, {"zh": item.get("zh") or sid, "goal": item.get("goal") or "", "results": []})
         series[sid].setdefault("zh", item.get("zh") or sid)
+        if item.get("goal") and not series[sid].get("goal"):
+            series[sid]["goal"] = item.get("goal") or ""
+            dirty = True
         series[sid].setdefault("goal", item.get("goal") or "")
         series[sid].setdefault("results", [])
+        # 同步图谱字段到 series 桶，便于工作台读取
+        for key in ("graph_id", "node_id", "graph_zh"):
+            if item.get(key) and series[sid].get(key) != item.get(key):
+                series[sid][key] = item[key]
+                dirty = True
+    data["registry"] = reg
+    # 供调用方决定是否 save；勿写入 manage.json
+    data.pop("_registry_dirty", None)
+    if dirty:
+        data["__registry_dirty"] = True
     return reg
 
 
@@ -227,11 +285,17 @@ def workbench_fields(
     data = rixin_manage.load_manage(chiron, week_start)
     ws = rixin_manage.week_monday(week_start)
     reg = ensure_registry(data)
-    if data.get("registry") != reg:
-        data["registry"] = reg
+    if data.pop("__registry_dirty", False):
         rixin_manage.save_manage(chiron, data)
     sel = selected or (reg[0]["id"] if reg else None)
     series_meta = next((x for x in reg if x.get("id") == sel), None)
+    if series_meta:
+        # 合并 series 桶里的 goal/图谱，优先 registry
+        bucket = (data.get("series") or {}).get(sel) or {}
+        series_meta = dict(series_meta)
+        for key in ("goal", "graph_id", "node_id", "graph_zh"):
+            if not series_meta.get(key) and bucket.get(key):
+                series_meta[key] = bucket[key]
     tasks = series_tasks(chiron, series_meta or {}, ws) if series_meta else []
     path_total = 0
     path_done = 0

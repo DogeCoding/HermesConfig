@@ -1017,39 +1017,61 @@
         .map((s) => `<button type="button" class="rx-chip-btn ${s.id === selected ? "is-on" : ""}" data-mgmt-series="${esc(s.id)}">${esc(s.zh || s.id)}</button>`)
         .join("") + `<button type="button" class="rx-chip-btn is-add" data-mgmt-series-add>+ 新系列</button>`;
       const tasks = wb.tasks || [];
+      const seriesMeta = wb.series || {};
       const pct = wb.total ? Math.round((100 * (wb.done || 0)) / wb.total) : 0;
       const winHint = wb.window_start
-        ? `路径 ${esc((wb.window_start || "").slice(5))}–${esc((wb.window_end || "").slice(5))}`
+        ? `${esc((wb.window_start || "").slice(5))}–${esc((wb.window_end || "").slice(5))}`
         : "";
+      const goalText = seriesMeta.goal || (m.series && m.series[selected] && m.series[selected].goal) || "";
+      const graphId = seriesMeta.graph_id || (m.series && m.series[selected] && m.series[selected].graph_id) || "";
+      const nodeId = seriesMeta.node_id || (m.series && m.series[selected] && m.series[selected].node_id) || "";
+      const graphZh = seriesMeta.graph_zh || graphId || "知识图谱";
+      const overviewHtml = `<div class="rx-series-overview">
+          <div class="rx-series-overview-main">
+            <span class="rx-series-kicker">系列总览</span>
+            <p class="rx-series-goal">${esc(goalText || "还没写目标：点「改目标重梳」补一两句，说明这系列解决什么。")}</p>
+          </div>
+          <div class="rx-series-overview-acts">
+            ${graphId
+              ? `<button type="button" class="ghost" data-mgmt-open-graph data-gid="${esc(graphId)}" data-nid="${esc(nodeId)}">图谱 · ${esc(graphZh)}</button>`
+              : `<span class="rx-hint">未挂钩图谱</span>`}
+            <button type="button" class="ghost" data-mgmt-series-replan-deep>编辑目标</button>
+          </div>
+          <p class="rx-hint">拖拽步骤可改到目标日；⋯ 菜单里改期 / 改标题 / 删除 / 挪到下周一。</p>
+        </div>`;
       const taskRows = tasks.length
-        ? tasks
+        ? `<div class="rx-wb-list" data-mgmt-dnd-list>${tasks
             .map((task) => {
               if (task.habit) {
                 return `<div class="rx-wb-task is-habit">
                   <span class="st is-habit">${esc(task.cadence || "每天")}</span>
-                  <div><strong>${esc(task.title || "")}</strong>
+                  <div class="rx-wb-body"><strong>${esc(task.title || "")}</strong>
                     <div class="rx-hint">下一次 ${esc(task.next_date || task.date || "")} · 窗口内 ${task.done_count || 0}/${task.instances || 0} 已勾 · 漏打不追债</div>
                   </div>
                 </div>`;
               }
               const st = task.done ? "is-done" : task.drift ? "is-drift" : task.date === todayIso() ? "is-due" : "";
               const stLabel = task.done ? "完成" : task.drift ? "待改期" : task.date === todayIso() ? "今天" : (task.date || "").slice(5);
-              const acts = task.done
+              const menu = task.done
                 ? ""
-                : `<div class="acts">
-                    <button type="button" class="ghost" data-mgmt-plan-tomorrow="${esc(task.id)}">改周一</button>
-                    <button type="button" class="ghost" data-mgmt-plan-date="${esc(task.id)}" data-date="${esc(task.date || "")}">改期</button>
-                    <button type="button" class="ghost" data-mgmt-plan-title="${esc(task.id)}" data-title="${esc(task.title || "")}">改标题</button>
-                    <button type="button" class="ghost" data-mgmt-plan-del="${esc(task.id)}">删</button>
+                : `<div class="rx-menu">
+                    <button type="button" class="ghost rx-menu-toggle" data-mgmt-menu-toggle aria-label="更多操作">⋯</button>
+                    <div class="rx-menu-pop" hidden>
+                      <button type="button" data-mgmt-plan-tomorrow="${esc(task.id)}">挪到下周一</button>
+                      <button type="button" data-mgmt-plan-date="${esc(task.id)}" data-date="${esc(task.date || "")}">改到某天…</button>
+                      <button type="button" data-mgmt-plan-title="${esc(task.id)}" data-title="${esc(task.title || "")}">改标题…</button>
+                      <button type="button" class="is-danger" data-mgmt-plan-del="${esc(task.id)}">删除</button>
+                    </div>
                   </div>`;
-              return `<div class="rx-wb-task">
+              return `<div class="rx-wb-task${task.done ? " is-done-row" : ""}" draggable="${task.done ? "false" : "true"}" data-mgmt-dnd-id="${esc(task.id)}" data-mgmt-dnd-date="${esc(task.date || "")}">
+                <span class="rx-drag" title="拖到其他步骤上 = 改到那天" aria-hidden="true">⠿</span>
                 <span class="st ${st}">${esc(stLabel)}</span>
-                <div><strong>${esc(task.title || "")}</strong>
+                <div class="rx-wb-body"><strong>${esc(task.title || "")}</strong>
                   <div class="rx-hint">${esc(task.date || "")}${task.estimate_min ? ` · ${task.estimate_min}min` : ""}</div></div>
-                ${acts}
+                ${menu}
               </div>`;
             })
-            .join("")
+            .join("")}</div>`
         : `<p class="rx-hint">此窗口还没有步骤。点「一键重新编排」出草案。</p>`;
       const moneyOpen = !!state.moneySheetOpen;
       const draft = state.seriesDraft;
@@ -1137,13 +1159,13 @@
           <div class="rx-wb">
             <div class="rx-wb-head">
               <strong>${esc((wb.series && wb.series.zh) || selected || "系列")}</strong>
-              <span class="rx-wb-prog">${winHint}${winHint ? " · " : ""}${wb.done || 0}/${wb.total || 0} · 今日 ${wb.today_due || 0} · 待改期 ${wb.drift || 0}</span>
+              <span class="rx-wb-prog">${winHint ? `路径 ${winHint} · ` : ""}${wb.done || 0}/${wb.total || 0} · 今日 ${wb.today_due || 0} · 待改期 ${wb.drift || 0}</span>
             </div>
             <div class="rx-wb-bar"><i style="width:${pct}%"></i></div>
+            ${overviewHtml}
             <div class="rx-mgmt-acts">
               <button type="button" class="rx-save" data-mgmt-series-replan>一键重新编排</button>
-              <button type="button" class="ghost" data-mgmt-series-replan-deep>改目标重梳</button>
-              <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"}>待改期批量改周一</button>
+              <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"} title="把已过期未勾的步骤改到下周一">待改期→下周一</button>
             </div>
             ${taskRows}
             ${seriesForm}
@@ -1901,11 +1923,65 @@
       root.querySelectorAll("[data-mgmt-series-drift]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           const mon = nextMondayIso();
-          if (!confirm(`把本系列所有「待改期」未勾任务改到周一（${mon}）？`)) return;
+          if (!confirm(`把本系列所有已过期、还没勾的步骤，挪到下周一（${mon}）？`)) return;
           try {
             const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
               method: "POST",
               body: JSON.stringify({ batch_drift: true, series_id: state.manageSeries, date: mon }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-menu-toggle]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const pop = btn.parentElement && btn.parentElement.querySelector(".rx-menu-pop");
+          const open = pop && !pop.hasAttribute("hidden");
+          root.querySelectorAll(".rx-menu-pop").forEach((p) => p.setAttribute("hidden", ""));
+          if (pop && !open) pop.removeAttribute("hidden");
+        });
+      });
+      root.addEventListener("click", () => {
+        root.querySelectorAll(".rx-menu-pop").forEach((p) => p.setAttribute("hidden", ""));
+      });
+      root.querySelectorAll("[data-mgmt-open-graph]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const gid = btn.getAttribute("data-gid");
+          const nid = btn.getAttribute("data-nid") || "";
+          if (!gid) return;
+          if (typeof opts.openGraphNode === "function") opts.openGraphNode(gid, nid || null);
+          else alert(`请打开图谱 ${gid}`);
+        });
+      });
+      /* 拖拽：放到另一条步骤上 = 改到那一天 */
+      let dragId = null;
+      root.querySelectorAll("[data-mgmt-dnd-id]").forEach((row) => {
+        row.addEventListener("dragstart", (e) => {
+          dragId = row.getAttribute("data-mgmt-dnd-id");
+          row.classList.add("is-dragging");
+          try { e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+        });
+        row.addEventListener("dragend", () => {
+          dragId = null;
+          root.querySelectorAll(".rx-wb-task").forEach((el) => el.classList.remove("is-dragging", "is-drop-target"));
+        });
+        row.addEventListener("dragover", (e) => {
+          if (!dragId || dragId === row.getAttribute("data-mgmt-dnd-id")) return;
+          e.preventDefault();
+          row.classList.add("is-drop-target");
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("is-drop-target"));
+        row.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          row.classList.remove("is-drop-target");
+          const targetDate = row.getAttribute("data-mgmt-dnd-date");
+          const srcId = dragId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+          if (!srcId || !targetDate || srcId === row.getAttribute("data-mgmt-dnd-id")) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
+              method: "POST",
+              body: JSON.stringify({ todo_id: srcId, date: targetDate }),
             });
             state.manage = res.manage; softRerender();
           } catch (err) { alert(String(err.message || err)); }
