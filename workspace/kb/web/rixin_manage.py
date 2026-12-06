@@ -92,11 +92,34 @@ def load_manage(chiron: Path, week_start: date | None = None) -> dict:
         raw = {}
     file_ws = str(raw.get("week_start") or ws.isoformat())
     if file_ws != ws.isoformat():
+        # 新周一：信封/未安排可重置，但保留系列注册表与日历 event 索引（否则改期后孤儿事件）
         data = _empty(ws)
         data["unscheduled"] = list(raw.get("unscheduled") or [])
-        old_body = ((raw.get("series") or {}).get("body") or {}).get("results") or []
-        data["series"]["body"]["results"] = [r for r in old_body if r.get("fixed")]
+        if isinstance(raw.get("registry"), list) and raw["registry"]:
+            data["registry"] = raw["registry"]
+        old_series = raw.get("series") if isinstance(raw.get("series"), dict) else {}
+        for sid, bucket in old_series.items():
+            if not isinstance(bucket, dict):
+                continue
+            dst = data.setdefault("series", {}).setdefault(
+                sid, {"zh": bucket.get("zh") or sid, "results": []}
+            )
+            for key in ("zh", "goal", "graph_id", "node_id", "graph_zh"):
+                if bucket.get(key) and not dst.get(key):
+                    dst[key] = bucket[key]
+            if sid == "body":
+                dst["results"] = [
+                    r for r in (bucket.get("results") or []) if r.get("fixed")
+                ]
+        old_sync = raw.get("sync") if isinstance(raw.get("sync"), dict) else {}
+        data["sync"] = {
+            "dirty": True,
+            "last_write": old_sync.get("last_write"),
+            "events": dict(old_sync.get("events") or {}),
+        }
         _ensure_body_fixed(data)
+        import rixin_series
+        rixin_series.ensure_registry(data)
         save_manage(chiron, data)
         return data
     data = raw
