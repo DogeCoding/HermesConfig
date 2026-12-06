@@ -941,9 +941,10 @@
         <div class="rx-week-strip">${cells}</div>
         ${detail}
         <form id="rx-capture" class="rx-evening" style="margin:0.75rem 0">
-          <label for="rx-capture-text">记一下</label>
-          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="今天发生了什么？"></textarea>
-          <button class="rx-save" type="submit">保存到周复盘</button>
+          <label for="rx-capture-text">周复盘 · 随手记</label>
+          <textarea id="rx-capture-text" class="rx-chip-input" rows="2" maxlength="1000" required placeholder="这周值得带回复盘的事（一句即可）"></textarea>
+          <button class="rx-save" type="submit">丢进本周素材</button>
+          <p class="rx-hint" style="margin:0.35rem 0 0">不是今日日记。日课感受请用「今日 → 写今日回顾」。这里只往本周复盘里塞碎片，周日生成草稿时会带上。</p>
           <span role="status"></span>
         </form>
         ${reviewPanelHtml()}
