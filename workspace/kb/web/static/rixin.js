@@ -1017,9 +1017,20 @@
         .join("") + `<button type="button" class="rx-chip-btn is-add" data-mgmt-series-add>+ 新系列</button>`;
       const tasks = wb.tasks || [];
       const pct = wb.total ? Math.round((100 * (wb.done || 0)) / wb.total) : 0;
+      const winHint = wb.window_start
+        ? `路径 ${esc((wb.window_start || "").slice(5))}–${esc((wb.window_end || "").slice(5))}`
+        : "";
       const taskRows = tasks.length
         ? tasks
             .map((task) => {
+              if (task.habit) {
+                return `<div class="rx-wb-task is-habit">
+                  <span class="st is-habit">${esc(task.cadence || "每天")}</span>
+                  <div><strong>${esc(task.title || "")}</strong>
+                    <div class="rx-hint">下一次 ${esc(task.next_date || task.date || "")} · 窗口内 ${task.done_count || 0}/${task.instances || 0} 已勾 · 漏打不追债</div>
+                  </div>
+                </div>`;
+              }
               const st = task.done ? "is-done" : task.drift ? "is-drift" : task.date === todayIso() ? "is-due" : "";
               const stLabel = task.done ? "完成" : task.drift ? "待改期" : task.date === todayIso() ? "今天" : (task.date || "").slice(5);
               const acts = task.done
@@ -1027,6 +1038,8 @@
                 : `<div class="acts">
                     <button type="button" class="ghost" data-mgmt-plan-tomorrow="${esc(task.id)}">改周一</button>
                     <button type="button" class="ghost" data-mgmt-plan-date="${esc(task.id)}" data-date="${esc(task.date || "")}">改期</button>
+                    <button type="button" class="ghost" data-mgmt-plan-title="${esc(task.id)}" data-title="${esc(task.title || "")}">改标题</button>
+                    <button type="button" class="ghost" data-mgmt-plan-del="${esc(task.id)}">删</button>
                   </div>`;
               return `<div class="rx-wb-task">
                 <span class="st ${st}">${esc(stLabel)}</span>
@@ -1036,7 +1049,7 @@
               </div>`;
             })
             .join("")
-        : `<p class="rx-hint">本系列本周还没有任务。可用「重新梳理」或新增系列出草案。</p>`;
+        : `<p class="rx-hint">此窗口还没有步骤。点「一键重新编排」出草案。</p>`;
       const moneyOpen = !!state.moneySheetOpen;
       const draft = state.seriesDraft;
       const draftHtml = draft
@@ -1105,6 +1118,7 @@
           <div class="rx-mgmt-acts">
             <button type="button" class="ghost" data-mgmt-cal-preview ${calOn ? "" : "disabled"}>预览差异</button>
             <button type="button" class="rx-save" data-mgmt-cal-write ${calOn && dirty ? "" : "disabled"}>写入日历</button>
+            <button type="button" class="ghost" data-mgmt-cal-rebuild ${calOn ? "" : "disabled"}>清空并重建日历</button>
           </div>
         </section>
         <section class="rx-mgmt-money">
@@ -1121,11 +1135,12 @@
           <div class="rx-wb">
             <div class="rx-wb-head">
               <strong>${esc((wb.series && wb.series.zh) || selected || "系列")}</strong>
-              <span class="rx-wb-prog">${wb.done || 0}/${wb.total || 0} · 今日待做 ${wb.today_due || 0} · 待改期 ${wb.drift || 0}</span>
+              <span class="rx-wb-prog">${winHint}${winHint ? " · " : ""}${wb.done || 0}/${wb.total || 0} · 今日 ${wb.today_due || 0} · 待改期 ${wb.drift || 0}</span>
             </div>
             <div class="rx-wb-bar"><i style="width:${pct}%"></i></div>
             <div class="rx-mgmt-acts">
-              <button type="button" class="ghost" data-mgmt-series-replan>重新梳理编排</button>
+              <button type="button" class="rx-save" data-mgmt-series-replan>一键重新编排</button>
+              <button type="button" class="ghost" data-mgmt-series-replan-deep>改目标重梳</button>
               <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"}>待改期批量改周一</button>
             </div>
             ${taskRows}
@@ -1745,6 +1760,25 @@
           }
         });
       });
+      root.querySelectorAll("[data-mgmt-cal-rebuild]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("清空日历「日新」全部事件，再按当前计划重建（含提醒）？")) return;
+          try {
+            const week = (state.manage && state.manage.week_start) || "";
+            const res = await api(opts.base(), "/api/rixin/manage/calendar-write", {
+              method: "POST",
+              body: JSON.stringify({ week: week || null, wipe: true }),
+            });
+            state.manage = res.manage;
+            const ok = (res.applied || []).filter((a) => a.ok && a.op === "upsert").length;
+            const wipe = (res.applied || []).find((a) => a.op === "wipe");
+            alert(`已重建：写入 ${ok} 条${wipe && wipe.detail ? `（${wipe.detail}）` : ""}`);
+            softRerender();
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      });
       // money sheet + dynamic series workbench
       root.querySelectorAll("[data-mgmt-money-open]").forEach((btn) => {
         btn.addEventListener("click", () => { state.moneySheetOpen = true; softRerender(); });
@@ -1790,6 +1824,25 @@
         });
       });
       root.querySelectorAll("[data-mgmt-series-replan]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const wb = (state.manage && state.manage.workbench) || {};
+          const name = (wb.series && wb.series.zh) || state.manageSeries || "";
+          const goal = (wb.series && wb.series.goal) || "";
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/series-propose", {
+              method: "POST",
+              body: JSON.stringify({
+                name, goal, mode: "replan", series_id: state.manageSeries,
+              }),
+            });
+            state.seriesFormOpen = false;
+            state.seriesFormMode = "replan";
+            state.seriesDraft = res;
+            softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-series-replan-deep]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const wb = (state.manage && state.manage.workbench) || {};
           state.seriesFormOpen = true; state.seriesFormMode = "replan";
@@ -1874,6 +1927,31 @@
           try {
             const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
               method: "POST", body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-date"), date: dateS.trim() }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-plan-title]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const title = prompt("新标题", btn.getAttribute("data-title") || "");
+          if (title == null) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-edit", {
+              method: "POST",
+              body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-title"), title: title.trim() }),
+            });
+            state.manage = res.manage; softRerender();
+          } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-mgmt-plan-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("从计划删除这一步？")) return;
+          try {
+            const res = await api(opts.base(), "/api/rixin/manage/plan-delete", {
+              method: "POST",
+              body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-del") }),
             });
             state.manage = res.manage; softRerender();
           } catch (err) { alert(String(err.message || err)); }

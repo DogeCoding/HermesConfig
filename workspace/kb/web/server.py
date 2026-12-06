@@ -534,7 +534,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m33"></script>
+  <script src="__BASE__/static/rixin.js?v=m34"></script>
   <script src="__BASE__/static/app.js?v=m11"></script>
 </body>
 </html>
@@ -1167,8 +1167,9 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     self._json_status(400, {"error": "week 需 YYYY-MM-DD"})
                     return
+            wipe_first = bool(payload.get("wipe") or payload.get("wipe_first"))
             try:
-                result = rixin_calendar.write_calendar(CHIRON, week)
+                result = rixin_calendar.write_calendar(CHIRON, week, wipe_first=wipe_first)
             except RuntimeError as exc:
                 self._json_status(400, {"error": str(exc)})
                 return
@@ -1176,6 +1177,37 @@ class Handler(BaseHTTPRequestHandler):
                 self._json_status(500, {"error": str(exc)})
                 return
             self._json({"ok": True, **result})
+            return
+
+        if path == "/api/rixin/manage/plan-edit":
+            try:
+                bundle = rixin_series.update_plan_todo(
+                    CHIRON,
+                    todo_id=str(payload.get("todo_id") or ""),
+                    title=(payload.get("title") if "title" in payload else None),
+                    new_date=(str(payload.get("date")).strip() if payload.get("date") else None),
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
+            return
+
+        if path == "/api/rixin/manage/plan-delete":
+            try:
+                bundle = rixin_series.delete_plan_todo(
+                    CHIRON, todo_id=str(payload.get("todo_id") or "")
+                )
+            except ValueError as exc:
+                self._json_status(400, {"error": str(exc)})
+                return
+            except OSError as exc:
+                self._json_status(500, {"error": str(exc)})
+                return
+            self._json({"ok": True, "manage": bundle})
             return
 
         if path == "/api/rixin/play":

@@ -103,11 +103,16 @@ def _todo_matches_series(todo: dict, series: dict) -> bool:
     return False
 
 
-def week_plan_todos(chiron: Path, week_start: date) -> list[dict]:
+PATH_DAYS = 14
+
+
+def path_plan_todos(chiron: Path, *, start: date | None = None, days: int = PATH_DAYS) -> list[dict]:
+    """系列全路径：从 start（默认今天）起 days 天内的计划项。"""
     plan = rixin_store.load_plan(chiron)
     out = []
-    want = {(week_start + timedelta(days=i)).isoformat() for i in range(7)}
     today = rixin_store.rixin_today()
+    anchor = start or today
+    want = {(anchor + timedelta(days=i)).isoformat() for i in range(max(1, days))}
     for day in plan.get("days") or []:
         ds = str(day.get("date") or "")[:10]
         if ds not in want:
@@ -136,18 +141,80 @@ def week_plan_todos(chiron: Path, week_start: date) -> list[dict]:
                 "done": done,
                 "deferred": deferred,
                 "drift": drift,
+                "habit": False,
                 "source": "plan",
             })
     return out
 
 
+def week_plan_todos(chiron: Path, week_start: date) -> list[dict]:
+    """兼容旧调用：等价于该周一起 7 天窗口。"""
+    return path_plan_todos(chiron, start=week_start, days=7)
+
+
+def _habit_key(todo: dict) -> str:
+    title = str(todo.get("title") or "")
+    kind = str(todo.get("kind") or "")
+    if "起床" in title or kind == "habit":
+        return "wake"
+    if kind == "fitness" or "减脂" in title or "散步" in title or "拉伸" in title:
+        return "fitness"
+    return f"other:{title[:24]}"
+
+
+def _collapse_habits(items: list[dict]) -> list[dict]:
+    """同节奏习惯折叠成「每天」卡，避免列表复制 N 条。"""
+    today = rixin_store.rixin_today().isoformat()
+    groups: dict[str, list[dict]] = {}
+    for t in items:
+        groups.setdefault(_habit_key(t), []).append(t)
+    out = []
+    for key, members in groups.items():
+        members = sorted(members, key=lambda x: (x.get("date") or "", x.get("id") or ""))
+        if len(members) <= 1 and key.startswith("other:"):
+            out.extend(members)
+            continue
+        done_n = sum(1 for m in members if m.get("done"))
+        next_one = next((m for m in members if (m.get("date") or "") >= today and not m.get("done")), None)
+        if not next_one:
+            next_one = next((m for m in members if (m.get("date") or "") >= today), members[-1] if members else None)
+        sample = next_one or members[0]
+        out.append({
+            "id": f"habit:{key}",
+            "title": sample.get("title"),
+            "date": sample.get("date"),
+            "track": sample.get("track"),
+            "kind": sample.get("kind"),
+            "estimate_min": sample.get("estimate_min"),
+            "notes": sample.get("notes") or "",
+            "done": done_n == len(members) and len(members) > 0,
+            "deferred": False,
+            "drift": False,
+            "habit": True,
+            "cadence": "每天",
+            "instances": len(members),
+            "done_count": done_n,
+            "next_date": sample.get("date"),
+            "source": "habit",
+            "member_ids": [m.get("id") for m in members],
+        })
+    out.sort(key=lambda x: (0 if x.get("habit") else 1, x.get("date") or "", x.get("id") or ""))
+    return out
+
+
 def series_tasks(chiron: Path, series: dict, week_start: date) -> list[dict]:
-    # 已顺延/不追补的不占工作台，避免「待改期」堆旧债
+    """系列路径任务（今天起 PATH_DAYS；习惯系列折叠）。"""
+    today = rixin_store.rixin_today()
     items = [
-        t for t in week_plan_todos(chiron, week_start)
+        t for t in path_plan_todos(chiron, start=today, days=PATH_DAYS)
         if _todo_matches_series(t, series) and not t.get("deferred")
     ]
-    items.sort(key=lambda x: (x.get("date") or "", x.get("id") or ""))
+    sid = str(series.get("id") or "")
+    is_habit_series = sid == "body" or series.get("kind") == "habit" or series.get("fixed")
+    if is_habit_series:
+        items = _collapse_habits(items)
+    else:
+        items.sort(key=lambda x: (x.get("date") or "", x.get("id") or ""))
     return items
 
 
@@ -167,20 +234,98 @@ def workbench_bundle(
     sel = selected or (reg[0]["id"] if reg else None)
     series_meta = next((x for x in reg if x.get("id") == sel), None)
     tasks = series_tasks(chiron, series_meta or {}, ws) if series_meta else []
-    done_n = sum(1 for t in tasks if t.get("done"))
+    # 路径统计：习惯卡按 instances；步骤按条
+    path_total = 0
+    path_done = 0
+    for t in tasks:
+        if t.get("habit"):
+            path_total += int(t.get("instances") or 1)
+            path_done += int(t.get("done_count") or 0)
+        else:
+            path_total += 1
+            if t.get("done"):
+                path_done += 1
     drift_n = sum(1 for t in tasks if t.get("drift"))
-    today_n = sum(1 for t in tasks if t.get("date") == rixin_store.rixin_today().isoformat() and not t.get("done"))
+    today_iso = rixin_store.rixin_today().isoformat()
+    today_n = sum(
+        1 for t in tasks
+        if not t.get("habit") and t.get("date") == today_iso and not t.get("done")
+    )
+    window_end = (rixin_store.rixin_today() + timedelta(days=PATH_DAYS - 1)).isoformat()
     base["registry"] = reg
     base["workbench"] = {
         "selected": sel,
         "series": series_meta,
+        "mode": "habit" if (series_meta or {}).get("id") == "body" or (series_meta or {}).get("kind") == "habit" else "path",
+        "window_start": today_iso,
+        "window_end": window_end,
         "tasks": tasks,
-        "done": done_n,
-        "total": len(tasks),
+        "done": path_done,
+        "total": path_total,
         "drift": drift_n,
         "today_due": today_n,
+        "steps": len([t for t in tasks if not t.get("habit")]),
     }
     return base
+
+
+def update_plan_todo(
+    chiron: Path,
+    *,
+    todo_id: str,
+    title: str | None = None,
+    new_date: str | None = None,
+    week_start: date | None = None,
+) -> dict:
+    """改标题和/或改期。"""
+    if new_date:
+        bundle = reschedule_plan_todo(chiron, todo_id=todo_id, new_date=new_date, week_start=week_start)
+    else:
+        bundle = workbench_bundle(chiron, week_start)
+    if title is not None:
+        title = title.strip()
+        if not title or len(title) > 80:
+            raise ValueError("标题需要 1–80 字")
+        path = rixin_store.rixin_dir(chiron) / "plan.yaml"
+        text = path.read_text(encoding="utf-8")
+        # 找到该 id 的 title 行并替换
+        m = re.search(rf"(^      - id: {re.escape(todo_id)}\n(?:        .*\n)*?        title: )(\".*?\"|[^\n]+)", text, re.M)
+        if not m:
+            raise ValueError("计划里找不到该任务标题")
+        safe = title.replace('"', "'")
+        text2 = text[: m.start(1)] + m.group(1) + f'"{safe}"' + text[m.end(2) :]
+        path.write_text(text2, encoding="utf-8")
+        data = rixin_manage.load_manage(chiron, week_start)
+        data.setdefault("sync", {})["dirty"] = True
+        rixin_manage.save_manage(chiron, data)
+        bundle = workbench_bundle(chiron, week_start)
+    return bundle
+
+
+def delete_plan_todo(chiron: Path, *, todo_id: str, week_start: date | None = None) -> dict:
+    path = rixin_store.rixin_dir(chiron) / "plan.yaml"
+    text = path.read_text(encoding="utf-8")
+    # 找所在日
+    plan = rixin_store.load_plan(chiron)
+    ds = None
+    for day in plan.get("days") or []:
+        for t in day.get("todos") or []:
+            if t.get("id") == todo_id:
+                ds = str(day.get("date") or "")[:10]
+                break
+        if ds:
+            break
+    if not ds:
+        raise ValueError("计划里找不到该任务")
+    s, e, block = _extract_day_block(text, ds)
+    block2, removed = _remove_todo_from_block(block, todo_id)
+    if not removed:
+        raise ValueError("未能删除该任务")
+    path.write_text(text[:s] + block2 + text[e:], encoding="utf-8")
+    data = rixin_manage.load_manage(chiron, week_start)
+    data.setdefault("sync", {})["dirty"] = True
+    rixin_manage.save_manage(chiron, data)
+    return workbench_bundle(chiron, week_start)
 
 
 def _extract_day_block(text: str, ds: str) -> tuple[int, int, str]:

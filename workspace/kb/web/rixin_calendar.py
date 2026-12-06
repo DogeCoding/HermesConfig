@@ -60,6 +60,9 @@ def _desired_from_manage(chiron: Path, week_start: date) -> dict[str, dict]:
                 continue
             title = str(r.get("title") or "").strip() or rid
             if r.get("fixed") and r.get("recur") == "daily":
+                # plan.yaml 已有「起床锚点」时，跳过 manage 里重复的固定起床
+                if rid == "wake" or "起床" in title:
+                    continue
                 t = str(r.get("time") or "09:00")
                 try:
                     hh, mm = [int(x) for x in t.split(":")[:2]]
@@ -239,16 +242,29 @@ def diff_calendar(chiron: Path, week_start: date | None = None) -> dict:
     }
 
 
-def _run_cli(ops: list[dict]) -> dict:
+def _run_cli(
+    ops: list[dict],
+    *,
+    wipe: bool = False,
+    wipe_from: str | None = None,
+    wipe_to: str | None = None,
+) -> dict:
     ok, msg = _cli_ready()
     if not ok:
         raise RuntimeError(msg)
-    payload = json.dumps({"calendar": CAL_NAME, "ops": ops}, ensure_ascii=False).encode("utf-8")
+    body: dict = {"calendar": CAL_NAME, "ops": ops}
+    if wipe:
+        body["wipe"] = True
+        if wipe_from:
+            body["wipeFrom"] = wipe_from
+        if wipe_to:
+            body["wipeTo"] = wipe_to
+    payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
     proc = subprocess.run(
         [str(CLI)],
         input=payload,
         capture_output=True,
-        timeout=90,
+        timeout=120,
     )
     raw = (proc.stdout or b"").decode("utf-8", errors="replace").strip()
     if proc.returncode != 0:
@@ -265,11 +281,96 @@ def _run_cli(ops: list[dict]) -> dict:
         raise RuntimeError(f"rixin-cal bad json: {e}: {raw[:200]}") from e
 
 
-def write_calendar(chiron: Path, week_start: date | None = None) -> dict:
+def write_calendar(
+    chiron: Path,
+    week_start: date | None = None,
+    *,
+    wipe_first: bool = False,
+) -> dict:
+    """写入日历。wipe_first=True 时先清空「日新」日历再按 plan 全量重建。"""
+    ws = rixin_manage.week_monday(week_start)
+    if wipe_first:
+        data = rixin_manage.load_manage(chiron, ws)
+        # 去掉 manage 里与 plan 起床锚点重复的固定 09:00「起床」
+        body = (data.get("series") or {}).get("body") or {}
+        results = [
+            r
+            for r in (body.get("results") or [])
+            if not (
+                str(r.get("id") or "") == "wake"
+                or "起床" in str(r.get("title") or "")
+            )
+        ]
+        if "body" in (data.get("series") or {}):
+            data["series"]["body"]["results"] = results
+        data.setdefault("sync", {})["events"] = {}
+        data["sync"]["dirty"] = True
+        rixin_manage.save_manage(chiron, data)
+
     preview = diff_calendar(chiron, week_start)
     if not preview.get("calendar_enabled"):
         raise RuntimeError(preview.get("cli_error") or "日历工具不可用")
+    desired = desired_events(chiron, ws)
     ops: list[dict] = []
+    if wipe_first:
+        # 全量重建：只 upsert desired，不再按旧 known 删
+        for uid, ev in desired.items():
+            ops.append(
+                {
+                    "op": "upsert",
+                    "uid": uid,
+                    "title": ev["title"],
+                    "start": ev["start"],
+                    "end": ev["end"],
+                    "notes": ev.get("notes") or "",
+                    "alarmMinutes": ev.get("alarmMinutes") or list(DEFAULT_ALARM_MINUTES),
+                }
+            )
+        wipe_from = _iso(datetime(ws.year, ws.month, ws.day, 0, 0, tzinfo=TZ) - timedelta(days=14))
+        wipe_to = _iso(
+            datetime(ws.year, ws.month, ws.day, 0, 0, tzinfo=TZ)
+            + timedelta(days=SYNC_DAYS + 30)
+        )
+        cli = _run_cli(ops, wipe=True, wipe_from=wipe_from, wipe_to=wipe_to)
+        data = rixin_manage.load_manage(chiron, ws)
+        sync = data.setdefault("sync", {})
+        events: dict = {}
+        by_uid = {r.get("uid"): r for r in (cli.get("results") or [])}
+        applied = []
+        wipe_row = by_uid.get("wipe") or {}
+        if wipe_row:
+            applied.append({"uid": "wipe", "op": "wipe", "ok": True, "detail": wipe_row.get("error")})
+        for uid, ev in desired.items():
+            res = by_uid.get(uid) or {}
+            if res.get("ok"):
+                events[uid] = {
+                    "eventId": res.get("eventId"),
+                    "fp": _fingerprint(ev),
+                    "title": ev.get("title"),
+                    "start": ev.get("start"),
+                }
+                applied.append({"uid": uid, "op": "upsert", "ok": True})
+            else:
+                applied.append(
+                    {"uid": uid, "op": "upsert", "ok": False, "error": res.get("error")}
+                )
+        sync["events"] = events
+        failed = [a for a in applied if a.get("op") != "wipe" and not a.get("ok")]
+        if not failed:
+            sync["dirty"] = False
+            sync["last_write"] = datetime.now(TZ).isoformat(timespec="seconds")
+        else:
+            sync["dirty"] = True
+        rixin_manage.save_manage(chiron, data)
+        bundle = rixin_manage.manage_bundle(chiron, ws)
+        return {
+            "preview": diff_calendar(chiron, ws),
+            "applied": applied,
+            "manage": bundle,
+            "cli": cli,
+            "wiped": True,
+        }
+
     for row in preview["adds"] + preview["updates"]:
         ops.append(
             {
@@ -284,7 +385,6 @@ def write_calendar(chiron: Path, week_start: date | None = None) -> dict:
         )
     for row in preview["deletes"]:
         ops.append({"op": "delete", "uid": row["uid"]})
-    ws = rixin_manage.week_monday(week_start)
     if not ops:
         data = rixin_manage.load_manage(chiron, ws)
         data.setdefault("sync", {})["dirty"] = False

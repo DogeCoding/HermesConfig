@@ -15,6 +15,10 @@ struct Op: Codable {
 struct Request: Codable {
     let calendar: String
     let ops: [Op]
+    /// 若 true：先清空该日历在 wipeFrom…wipeTo 内全部事件，再跑 ops
+    let wipe: Bool?
+    let wipeFrom: String?
+    let wipeTo: String?
 }
 
 struct OpResult: Codable {
@@ -112,6 +116,21 @@ func findEvent(store: EKEventStore, calendar: EKCalendar, uid: String, around st
     return store.events(matching: pred).first(where: { ($0.notes ?? "").contains(marker) })
 }
 
+func wipeCalendar(store: EKEventStore, calendar: EKCalendar, from: Date, to: Date) -> Int {
+    let pred = store.predicateForEvents(withStart: from, end: to, calendars: [calendar])
+    let evs = store.events(matching: pred)
+    var n = 0
+    for ev in evs {
+        do {
+            try store.remove(ev, span: .thisEvent, commit: false)
+            n += 1
+        } catch {
+            // continue
+        }
+    }
+    return n
+}
+
 func apply() {
     let req = loadRequest()
     let store = EKEventStore()
@@ -120,6 +139,12 @@ func apply() {
     }
     let cal = ensureCalendar(store: store, name: req.calendar.isEmpty ? "日新" : req.calendar)
     var out: [OpResult] = []
+    if req.wipe == true {
+        let from = parseDate(req.wipeFrom ?? "") ?? Date().addingTimeInterval(-60 * 60 * 24 * 60)
+        let to = parseDate(req.wipeTo ?? "") ?? Date().addingTimeInterval(60 * 60 * 24 * 90)
+        let n = wipeCalendar(store: store, calendar: cal, from: from, to: to)
+        out.append(OpResult(uid: "wipe", op: "wipe", ok: true, eventId: nil, error: "removed \(n)"))
+    }
     for op in req.ops {
         if op.op == "upsert" {
             guard let title = op.title, let startS = op.start, let endS = op.end,

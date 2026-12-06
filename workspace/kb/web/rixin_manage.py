@@ -62,21 +62,17 @@ def _empty(week_start: date) -> dict:
 
 
 def _ensure_body_fixed(data: dict) -> dict:
+    """身体例行以 plan.yaml 起床锚点为准；去掉 manage 里重复的 09:00「起床」。"""
     body = data.setdefault("series", {}).setdefault("body", {"zh": "身体", "results": []})
     results = body.setdefault("results", [])
-    if not any(r.get("id") == "wake" for r in results):
-        results.insert(
-            0,
-            {
-                "id": "wake",
-                "title": "起床",
-                "fixed": True,
-                "time": "09:00",
-                "recur": "daily",
-                "date": None,
-                "steps": [],
-            },
+    body["results"] = [
+        r
+        for r in results
+        if not (
+            str(r.get("id") or "") == "wake"
+            or "起床" in str(r.get("title") or "")
         )
+    ]
     return data
 
 

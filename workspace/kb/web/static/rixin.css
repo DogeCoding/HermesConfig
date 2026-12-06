@@ -1214,6 +1214,8 @@
 .rx-wb-task .st.is-drift { color: #c97a6a; border-color: #c97a6a; }
 .rx-wb-task .st.is-due { color: #d4a84b; border-color: #d4a84b; }
 .rx-wb-task .st.is-done { color: #7db87a; border-color: #7db87a; }
+.rx-wb-task .st.is-habit { color: #7db87a; border-color: #7db87a; }
+.rx-wb-task.is-habit { border-style: dashed; border-top-style: dashed; opacity: 0.95; }
 .rx-wb-task .acts { margin-left: auto; display: flex; gap: 0.25rem; }
 .rx-draft { margin-top: 0.55rem; border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line)); border-radius: 0.5rem; padding: 0.55rem 0.65rem; }
 .rx-draft h4 { margin: 0 0 0.35rem; font-size: 0.82rem; }
