@@ -1,0 +1,46 @@
+---
+description: Cursor 行为学习闭环 — 与 Hermes 共用 ~/self-improving，越用越聪明
+alwaysApply: true
+---
+
+# Self-improving（Cursor × Hermes 共享）
+
+## 真源分工（禁止双写打架）
+
+| 层 | 路径 | 写什么 |
+|----|------|--------|
+| **L1 行为记忆** | `~/self-improving/` | 纠错、偏好、项目套路、反思（**Cursor 与 Hermes 共用**） |
+| **L2 每轮硬约束** | `.remember/memory/self.md` · `project.md` | 仅「以后每轮必须遵守」的坑/偏好升格 |
+| **L3 会话工作记忆** | claude-mem | 自动；勿手写当真源 |
+| **L4 知识** | Chiron / Playbook | 可复用结论；走 Deposit Protocol，不进 self-improving |
+
+Skill 说明：全局 `self-improving-proactive-agent`（源：Hermes `workspace/main/skills/self-improving`）。细节读其 `SKILL.md` / `learning.md` / `operations.md`。
+
+## 何时必须落盘 L1
+
+出现任一学习信号时，**本轮结束前**写入 `~/self-improving/`（不要只留在对话里）：
+
+1. 命令 / 工具 / API 失败且得出可复用结论  
+2. 用户纠正、否定方案、或明确偏好（「以后都…」「不要再…」）  
+3. 发现明显更好的做法，或同类指示已重复约 3 次  
+4. 多步任务收尾后的简短自省（可选但鼓励）
+
+写入约定：
+
+- 纠错 → `corrections.md`；稳定偏好/模式 → `memory.md`（保持精简）  
+- 项目专属 → `projects/<标识>.md`  
+- 若 `~/self-improving/` 不存在 → 按 Skill 内 `setup.md` 初始化后再写  
+
+## 升格到 L2
+
+仅当该条是 **跨会话、跨项目、Agent 每轮都应遵守** 时，再追加到 `.remember/memory/self.md`（Mistake/Wrong/Correct 格式）或 `project.md`。一次性指令不要升格。
+
+## 与 Chiron
+
+知识点 / 架构结论 / 面试材料 → Chiron（人审），**不要**塞进 `~/self-improving/memory.md`。
+
+## 不要做的事
+
+- 不要另起一套 Cursor 私有「聪明记忆」目录  
+- 不要安装第二个 self-improving 变体抢写同一目录  
+- 不要把密钥、完整对话、大段日志写进 L1  

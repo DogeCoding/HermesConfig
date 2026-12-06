@@ -1,0 +1,16 @@
+---
+description: Global Agent Skills management — vercel skills CLI for all coding agents
+alwaysApply: true
+---
+
+# Agent Skills（跨 Agent 统一管理）
+
+- **唯一管理器**：`npx skills`（vercel-labs/skills / skills.sh）。禁止手拷 SKILL 到各 Agent 目录当长期方案。
+- **全局安装**（Cursor + Claude Code + Codex + Pi 等）：
+  `npx skills add <owner/repo或本地路径> -g -a cursor -a claude-code -a codex -a pi -y`
+  或 `-a '*'` 装到本机检测到的全部 Agent。
+- **列表 / 卸载 / 更新**：`npx skills ls -g` · `npx skills remove --global <name>` · `npx skills update -g`
+- **搜索**：`npx skills find <关键词>`
+- **内置 Cursor Skills**（`~/.cursor/skills-cursor/`）由 Cursor 维护，勿改、勿用 skills CLI 覆盖。
+- **REA** 例外：MCP + Skill 用 `PATH="$HOME/.hermes/node/bin:$PATH" npx rea-agents@latest setup --client <id> -y`；Skill 再纳入 `npx skills` 做多 Agent 分发。REA 需 Node `^22.19 || ^24.11 || >=26`（本机用 `~/.hermes/node` = Node 26）。
+- 网红 / 一次性 Skill：按需装，用完可 `remove`；装前读 `SKILL.md` 与 `scripts/`。

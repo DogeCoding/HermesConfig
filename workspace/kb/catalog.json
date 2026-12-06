@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "updated": "2026-09-23",
+  "root": "/Users/graves/.hermes/workspace/kb",
+  "contract": "/Users/graves/.hermes/workspace/kb/AGENT-KB-CONTRACT.md",
+  "units_root": "/Users/graves/.hermes/workspace/kb/units",
+  "projects": [
+    {
+      "id": "interview-quiz",
+      "title": "面试题库 Interview Quiz",
+      "path": "/Users/graves/CursorWorkspace/interview-quiz",
+      "tags": ["ios", "algorithm", "ai", "interview"],
+      "note": "知识点为手工 md；questions.json 是做题产品，不自动灌库"
+    },
+    {
+      "id": "llm-api-relay",
+      "title": "大模型 API 中转站",
+      "path": "/Users/graves/CursorWorkspace/llm-api-relay",
+      "tags": ["llm", "relay", "business"]
+    },
+    {
+      "id": "VideoCut",
+      "title": "VideoCut 视频剪辑",
+      "path": "/Users/graves/CursorWorkspace/VideoCut",
+      "tags": ["video", "asr"]
+    },
+    {
+      "id": "hermes-org",
+      "title": "Hermes 组织 / Harness",
+      "path": "/Users/graves/.hermes/workspace/org",
+      "tags": ["hermes", "harness", "org"]
+    }
+  ]
+}

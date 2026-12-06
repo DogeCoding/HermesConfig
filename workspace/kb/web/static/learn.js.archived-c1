@@ -1,0 +1,537 @@
+(() => {
+  const KIND_LABEL = {
+    read: "读卡",
+    code: "编码",
+    interview: "面试",
+    review: "复盘",
+    sources: "追新",
+  };
+  const WD_ZH = ["日", "一", "二", "三", "四", "五", "六"];
+  const MONTH_ZH = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+
+  function api(base, path, opts) {
+    return fetch(base + path, {
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      ...opts,
+    }).then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || String(r.status));
+      return data;
+    });
+  }
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /** Lightweight inline markdown for preview blurbs (**bold**, `code`, *em*). */
+  function mdInline(s) {
+    let t = esc(s);
+    t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+    return t;
+  }
+
+  function parseISO(d) {
+    const [y, m, day] = d.split("-").map(Number);
+    return new Date(y, m - 1, day);
+  }
+
+  function addDays(iso, n) {
+    const dt = parseISO(iso);
+    dt.setDate(dt.getDate() + n);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatDayLong(iso) {
+    const dt = parseISO(iso);
+    return `${dt.getFullYear()}年${MONTH_ZH[dt.getMonth()]}月${dt.getDate()}日 周${WD_ZH[dt.getDay()]}`;
+  }
+
+  function formatWeekRange(mon, sun) {
+    const a = parseISO(mon);
+    const b = parseISO(sun);
+    return `${a.getMonth() + 1}/${a.getDate()} – ${b.getMonth() + 1}/${b.getDate()}`;
+  }
+
+  function createController(opts) {
+    const state = {
+      week: null,
+      selectedDate: null,
+      selectedTodoKey: null, // cid::tid
+      filterKind: null,
+      view: "plan",
+      reviewStats: null,
+      reviewPeriod: "week",
+    };
+
+    async function loadWeek(dateIso) {
+      const q = dateIso ? `?date=${encodeURIComponent(dateIso)}` : "";
+      state.week = await api(opts.base(), `/api/learn/week${q}`);
+      if (!state.selectedDate) state.selectedDate = state.week.today;
+      const mon = state.week.monday;
+      const sun = state.week.sunday;
+      if (state.selectedDate < mon || state.selectedDate > sun) {
+        state.selectedDate =
+          state.week.today >= mon && state.week.today <= sun
+            ? state.week.today
+            : mon;
+      }
+      // default preview to first undone / first todo
+      if (!state.selectedTodoKey) {
+        const first = flatTodos().find((x) => !x.t.done) || flatTodos()[0];
+        if (first) state.selectedTodoKey = `${first.cid}::${first.t.id}`;
+      }
+    }
+
+    async function loadReview(period) {
+      state.reviewPeriod = period;
+      const path =
+        period === "month" ? "/api/learn/stats/month" : "/api/learn/stats/week";
+      state.reviewStats = await api(opts.base(), path);
+    }
+
+    function dayTracks() {
+      if (!state.week) return [];
+      const day = (state.week.days || []).find((d) => d.date === state.selectedDate);
+      return day ? day.tracks || [] : [];
+    }
+
+    function flatTodos() {
+      const out = [];
+      dayTracks().forEach((tr) => {
+        (tr.todos || []).forEach((t) => {
+          if (state.filterKind && t.kind !== state.filterKind) return;
+          out.push({ cid: tr.curriculum_id, tr, t });
+        });
+      });
+      return out;
+    }
+
+    function marksForDate(dateIso) {
+      const day = (state.week.days || []).find((d) => d.date === dateIso);
+      const kinds = new Set();
+      (day?.tracks || []).forEach((tr) => {
+        (tr.todos || []).forEach((t) => kinds.add(t.kind));
+      });
+      return [...kinds];
+    }
+
+    function dayProgress(dateIso) {
+      const day = (state.week.days || []).find((d) => d.date === dateIso);
+      let total = 0;
+      let done = 0;
+      (day?.tracks || []).forEach((tr) => {
+        (tr.todos || []).forEach((t) => {
+          total += 1;
+          if (t.done) done += 1;
+        });
+      });
+      return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+    }
+
+    function intensityForDate(dateIso) {
+      const day = (state.week.days || []).find((d) => d.date === dateIso);
+      let max = 0;
+      (day?.tracks || []).forEach((tr) => {
+        max = Math.max(max, Number(tr.intensity) || 0);
+      });
+      return max;
+    }
+
+    function isOverdue(tr, t) {
+      if (t.done) return false;
+      return tr.date < (state.week?.today || "");
+    }
+
+    function selectedTodo() {
+      const key = state.selectedTodoKey;
+      if (!key) return null;
+      return flatTodos().find((x) => `${x.cid}::${x.t.id}` === key) || null;
+    }
+
+    function previewHtml() {
+      const sel = selectedTodo();
+      const w = state.week;
+      if (!sel) {
+        return `<aside class="learn-preview">
+          <h3>卡片预览</h3>
+          <p class="learn-meta">点左侧任务查看摘要；读卡可跳转知识地图。</p>
+        </aside>`;
+      }
+      const meta = (w.curricula || []).find((c) => c.id === sel.cid);
+      const t = sel.t;
+      let body = "";
+      if (t.kind === "read" && (t.node_blurb || t.node_title || t.node_id)) {
+        body = `<div class="learn-preview-blurb">${mdInline(
+          t.node_blurb || "（节点暂无摘要，点下方打开知识卡）",
+        )}</div>`;
+      } else if (t.kind === "code") {
+        body = `<div class="learn-preview-blurb">${mdInline(
+          "在练习仓完成编码，对照知识卡末尾验收清单。",
+        )}</div>
+          <p class="learn-meta">${esc(meta?.practice_root || "")}/${esc(
+            t.practice_path || "",
+          )}</p>`;
+      } else if (t.kind === "interview") {
+        body = `<div class="learn-preview-blurb">${mdInline(
+          "打开挂载的面试卡做口述；说清**边界与度量**比背概念重要。",
+        )}</div>`;
+      } else if (t.kind === "review") {
+        body = `<div class="learn-preview-blurb">${mdInline(
+          "回顾本周完成与欠账，可到「复盘」页沉淀草稿。",
+        )}</div>`;
+      } else if (t.kind === "sources") {
+        body = `<div class="learn-preview-blurb">${mdInline(
+          "审本周官方更新提案，确认后再写入知识库。",
+        )}</div>`;
+      } else {
+        body = `<div class="learn-preview-blurb">${mdInline(t.title)}</div>`;
+      }
+      const openBtn =
+        t.node_id && (t.graph_id || meta?.graph_id)
+          ? `<button type="button" class="learn-preview-open" data-node="${esc(
+              t.node_id,
+            )}" data-graph="${esc(t.graph_id || meta?.graph_id || "")}">打开 ${esc(
+              t.node_title || t.node_id,
+            )}</button>`
+          : "";
+      return `<aside class="learn-preview">
+        <div class="learn-preview-kicker">${esc(KIND_LABEL[t.kind] || t.kind)} · ${esc(
+          meta?.title || sel.cid,
+        )}</div>
+        <h3>${esc(t.node_title || t.title)}</h3>
+        ${body}
+        <div class="learn-preview-foot">${openBtn}</div>
+      </aside>`;
+    }
+
+    function renderPlanHtml() {
+      const w = state.week;
+      if (!w) return `<div class="empty">加载学习计划…</div>`;
+      const titles = (w.curricula || []).map((c) => esc(c.title)).join(" · ");
+      const isTodaySelected = state.selectedDate === w.today;
+      const dayLabel = formatDayLong(state.selectedDate);
+      const prog = dayProgress(state.selectedDate);
+      const intensity = intensityForDate(state.selectedDate);
+
+      const strip = (w.days || [])
+        .map((d) => {
+          const dt = parseISO(d.date);
+          const wd = WD_ZH[dt.getDay()];
+          const we = dt.getDay() === 0 || dt.getDay() === 6;
+          const marks = marksForDate(d.date)
+            .map((k) => `<i class="learn-dot kind-${esc(k)}"></i>`)
+            .join("");
+          const on = d.date === state.selectedDate ? " on" : "";
+          const today = d.date === w.today ? " is-today" : "";
+          const dp = dayProgress(d.date);
+          return `<button type="button" class="learn-day${we ? " we" : ""}${on}${today}" data-date="${esc(
+            d.date,
+          )}" aria-pressed="${d.date === state.selectedDate}" title="${esc(
+            formatDayLong(d.date),
+          )} · ${dp.done}/${dp.total}">
+            <span class="learn-day-wd">${wd}${d.date === w.today ? " ·今" : ""}</span>
+            <strong>${dt.getDate()}</strong>
+            <span class="learn-dots">${marks}</span>
+          </button>`;
+        })
+        .join("");
+
+      const filters = ["", "read", "code", "interview", "review", "sources"]
+        .map((k) => {
+          const label = k ? KIND_LABEL[k] : "全部";
+          const on = state.filterKind === k || (!k && !state.filterKind) ? " on" : "";
+          return `<button type="button" class="learn-filter${on}" data-kind="${esc(k)}">${label}</button>`;
+        })
+        .join("");
+
+      const tracks = dayTracks();
+      const lists = tracks
+        .map((tr) => {
+          const meta = (w.curricula || []).find((c) => c.id === tr.curriculum_id);
+          const todos = (tr.todos || []).filter(
+            (t) => !state.filterKind || t.kind === state.filterKind,
+          );
+          const doneN = todos.filter((t) => t.done).length;
+          const items = todos
+            .map((t) => {
+              const key = `${tr.curriculum_id}::${t.id}`;
+              const overdue = isOverdue(tr, t) ? " overdue" : "";
+              const done = t.done ? " done" : "";
+              const sel = state.selectedTodoKey === key ? " selected" : "";
+              return `<li class="learn-todo${done}${overdue}${sel}" data-todo-key="${esc(key)}">
+                <label>
+                  <input type="checkbox" data-cid="${esc(tr.curriculum_id)}" data-tid="${esc(t.id)}" ${
+                    t.done ? "checked" : ""
+                  }/>
+                  <span class="learn-todo-body">
+                    <span class="learn-todo-title">${esc(t.title)}</span>
+                    <span class="learn-meta">${esc(t.estimate_min || "?")}m${
+                      t.node_id ? " · " + esc(t.node_title || t.node_id) : ""
+                    }</span>
+                  </span>
+                </label>
+                <span class="learn-tag kind-${esc(t.kind)}">${esc(KIND_LABEL[t.kind] || t.kind)}</span>
+              </li>`;
+            })
+            .join("");
+          return `<section class="learn-track track-${esc(tr.curriculum_id)}">
+            <header>
+              <h3>${esc(meta?.title || tr.curriculum_id)}</h3>
+              <span class="learn-meta">${doneN}/${todos.length} · 强度 ${esc(tr.intensity)}/3</span>
+            </header>
+            <ul class="learn-todo-list">${
+              items || `<li class="learn-meta">本日无任务（或已被过滤）</li>`
+            }</ul>
+          </section>`;
+        })
+        .join("");
+
+      const quotaHint = isTodaySelected ? "今天" : "所选日";
+      return `<div class="learn-page">
+        <div class="learn-sticky">
+          <header class="learn-head">
+            <div>
+              <h2>学习计划</h2>
+              <p class="learn-sub">${titles}</p>
+            </div>
+            <div class="learn-cycle">
+              <button type="button" id="learn-prev">← 上一周</button>
+              <span class="learn-cycle-label">${esc(formatWeekRange(w.monday, w.sunday))}</span>
+              <button type="button" id="learn-next">下一周 →</button>
+              <button type="button" id="learn-today" class="${isTodaySelected ? "on" : ""}">今天</button>
+            </div>
+          </header>
+          <div class="learn-strip">${strip}</div>
+          <div class="learn-daybar">
+            <div class="learn-daybar-title">
+              <strong>${esc(dayLabel)}</strong>
+              ${isTodaySelected ? `<span class="learn-pill">今天</span>` : ""}
+            </div>
+            <div class="learn-quota">
+              <span>${quotaHint}进度 ${prog.done}/${prog.total}</span>
+              <div class="learn-ibar" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
+              <span>强度 ${intensity}/3</span>
+            </div>
+          </div>
+          <div class="learn-legend">
+            <span><i class="learn-dot kind-read"></i>读卡</span>
+            <span><i class="learn-dot kind-code"></i>编码</span>
+            <span><i class="learn-dot kind-interview"></i>面试</span>
+            <span><i class="learn-dot kind-review"></i>复盘</span>
+            <span><i class="learn-dot kind-sources"></i>追新</span>
+          </div>
+          <div class="learn-filters">${filters}</div>
+        </div>
+        <div class="learn-main">
+          <div class="learn-body">${lists || `<div class="empty">无活动课程</div>`}</div>
+          ${previewHtml()}
+        </div>
+      </div>`;
+    }
+
+    function renderReviewHtml() {
+      const s = state.reviewStats;
+      if (!s) return `<div class="empty">加载复盘…</div>`;
+      const blocks = Object.entries(s.curricula || {})
+        .map(([cid, st]) => {
+          const kinds = Object.entries(st.by_kind || {})
+            .map(
+              ([k, v]) =>
+                `<li>${esc(KIND_LABEL[k] || k)}：${esc(v.done)}/${esc(v.total)}</li>`,
+            )
+            .join("");
+          const pct = Math.round((st.rate || 0) * 100);
+          return `<section class="learn-track">
+            <header><h3>${esc(st.title || cid)}</h3><span class="learn-meta">${pct}%</span></header>
+            <p class="learn-meta">完成 ${esc(st.done)}/${esc(st.total)} · 逾期 ${esc(st.overdue)}</p>
+            <div class="learn-ibar"><span style="width:${pct}%"></span></div>
+            <ul class="learn-meta">${kinds}</ul>
+          </section>`;
+        })
+        .join("");
+      return `<div class="learn-page">
+        <header class="learn-head">
+          <div>
+            <h2>学习复盘</h2>
+            <p class="learn-sub">${esc(s.start)} → ${esc(s.end)}</p>
+          </div>
+          <div class="learn-cycle">
+            <button type="button" class="learn-filter${state.reviewPeriod === "week" ? " on" : ""}" data-period="week">本周</button>
+            <button type="button" class="learn-filter${state.reviewPeriod === "month" ? " on" : ""}" data-period="month">本月</button>
+            <button type="button" id="learn-draft">沉淀复盘草稿</button>
+          </div>
+        </header>
+        <div class="learn-body learn-body-review">${blocks}</div>
+        <p class="learn-meta">沉淀为草稿后，确认再写入知识库。</p>
+        <p id="learn-draft-msg" class="learn-meta" hidden></p>
+      </div>`;
+    }
+
+    function renderHtml() {
+      return state.view === "review" ? renderReviewHtml() : renderPlanHtml();
+    }
+
+    function bind(el) {
+      el.querySelectorAll(".learn-day").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedDate = btn.getAttribute("data-date");
+          state.selectedTodoKey = null;
+          opts.rerender();
+        });
+      });
+      el.querySelectorAll(".learn-filter[data-kind]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-kind") || "";
+          state.filterKind = k || null;
+          state.selectedTodoKey = null;
+          opts.rerender();
+        });
+      });
+      el.querySelectorAll(".learn-filter[data-period]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await loadReview(btn.getAttribute("data-period") || "week");
+          opts.rerender();
+        });
+      });
+      el.querySelectorAll(".learn-todo").forEach((li) => {
+        li.addEventListener("click", (e) => {
+          if (e.target && e.target.closest && e.target.closest('input[type="checkbox"]')) return;
+          const key = li.getAttribute("data-todo-key");
+          if (key) {
+            state.selectedTodoKey = key;
+            opts.rerender();
+          }
+        });
+      });
+      const prev = el.querySelector("#learn-prev");
+      if (prev) {
+        prev.addEventListener("click", async () => {
+          state.selectedTodoKey = null;
+          await loadWeek(addDays(state.week.monday, -7));
+          opts.rerender();
+        });
+      }
+      const next = el.querySelector("#learn-next");
+      if (next) {
+        next.addEventListener("click", async () => {
+          state.selectedTodoKey = null;
+          await loadWeek(addDays(state.week.monday, 7));
+          opts.rerender();
+        });
+      }
+      const today = el.querySelector("#learn-today");
+      if (today) {
+        today.addEventListener("click", async () => {
+          state.selectedDate = state.week.today;
+          state.selectedTodoKey = null;
+          await loadWeek(state.week.today);
+          opts.rerender();
+        });
+      }
+      el.querySelectorAll('.learn-todo input[type="checkbox"]').forEach((inp) => {
+        inp.addEventListener("change", async () => {
+          const cid = inp.getAttribute("data-cid");
+          const tid = inp.getAttribute("data-tid");
+          try {
+            await api(opts.base(), "/api/learn/todo", {
+              method: "POST",
+              body: JSON.stringify({
+                curriculum_id: cid,
+                todo_id: tid,
+                done: inp.checked,
+              }),
+            });
+            await loadWeek(state.week.monday);
+            opts.rerender();
+          } catch (err) {
+            inp.checked = !inp.checked;
+            alert(String(err.message || err));
+          }
+        });
+      });
+      el.querySelectorAll(".learn-preview-open").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (opts.openGraphNode) {
+            opts.openGraphNode(
+              btn.getAttribute("data-graph"),
+              btn.getAttribute("data-node"),
+            );
+          }
+        });
+      });
+      const draft = el.querySelector("#learn-draft");
+      if (draft) {
+        draft.addEventListener("click", async () => {
+          try {
+            const res = await api(opts.base(), "/api/learn/review-draft", {
+              method: "POST",
+              body: JSON.stringify({ period: state.reviewPeriod }),
+            });
+            const msg = el.querySelector("#learn-draft-msg");
+            if (msg) {
+              msg.hidden = false;
+              msg.textContent = `已写草稿：${res.path}`;
+            }
+          } catch (err) {
+            alert(String(err.message || err));
+          }
+        });
+      }
+    }
+
+    function onKey(e) {
+      if (state.view !== "plan" || !state.week) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const days = (state.week.days || []).map((d) => d.date);
+      const idx = days.indexOf(state.selectedDate);
+      if (e.key === "ArrowLeft" && idx > 0) {
+        state.selectedDate = days[idx - 1];
+        state.selectedTodoKey = null;
+        opts.rerender();
+      } else if (e.key === "ArrowRight" && idx >= 0 && idx < days.length - 1) {
+        state.selectedDate = days[idx + 1];
+        state.selectedTodoKey = null;
+        opts.rerender();
+      } else if (e.key === "[") {
+        loadWeek(addDays(state.week.monday, -7)).then(() => {
+          state.selectedTodoKey = null;
+          opts.rerender();
+        });
+      } else if (e.key === "]") {
+        loadWeek(addDays(state.week.monday, 7)).then(() => {
+          state.selectedTodoKey = null;
+          opts.rerender();
+        });
+      }
+    }
+
+    return {
+      state,
+      async enterPlan() {
+        state.view = "plan";
+        await loadWeek(state.selectedDate || undefined);
+      },
+      async enterReview() {
+        state.view = "review";
+        await loadReview("week");
+      },
+      renderHtml,
+      bind,
+      onKey,
+      loadWeek,
+    };
+  }
+
+  window.ChironLearn = { createController };
+})();

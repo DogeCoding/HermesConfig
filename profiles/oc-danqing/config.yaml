@@ -1,5 +1,5 @@
 model:
-  default: doubao-seed-2.0-code
+  default: doubao-seed-evolving
   provider: custom:volc-coding
   context_length: 256000
 providers: {}

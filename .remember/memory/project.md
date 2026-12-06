@@ -1,0 +1,93 @@
+# Project preferences
+
+- Replies: 简体中文
+- Implement only after user confirms the TODO plan
+- Do not create .md docs unless asked; put plans/reports in chat
+- **Clash Verge 国内慢（2026-10-22）**：系统代理开、TUN 关、mode=rule；`FINAL→国外流量→H03香港`。订阅默认 `nameserver`=1.1.1.1/8.8.8.8#国外流量，国内域名被解析成海外 CDN IP（例 douyu→163.171.x、bytedance→155.102.x）→ 不在 CN CIDR → MATCH 走香港；直连用运营商 DNS 则 ~0.1s。B站有域名规则 `BILIBILI→DIRECT` 故正常。修法优先：①规则 prepend 域名 DIRECT；②nameserver 改阿里/DNSPod#DIRECT；③可选 FINAL=DIRECT
+- **claude-mem 跨会话记忆（2026-10-21）**：本地 Worker `~/.claude-mem` + LaunchAgent `ai.claude-mem.worker`（:37701）；压缩走 Claude gateway（`~/.claude-mem/.env` ← packyapi，与 `~/.claude/settings.json` 同源）。已接：Claude Code / Cursor（hooks+MCP）/ OpenClaw / Pi（Pi 仅手工 recall）。**未接**：Hermes（v14.0.1 CLI 无 `--ide hermes`，文档超前）、Codex CLI（本机无 `codex` PATH）。**分工**：claude-mem=会话工作记忆；Chiron=知识真源；`.remember`/`self-improving`=纠错偏好。排除：`~/Data/.secrets/**`、`~/Data/Chiron/private/**`、Hermes profile memory。遥测已关。装完须重开 Cursor / Claude Code / OpenClaw。查看器：`http://127.0.0.1:37701`
+- **Agent Skills 统一管理（2026-10-15）**：一律用 **`npx skills`**（vercel-labs/skills）。全局：`add <src> -g -a cursor -a claude-code -a codex -a pi -y`（或 `-a '*'`）；**必须在 `$HOME` 下执行**（在 `~/.hermes` 内会装到项目 `~/.hermes/.agents/`，Cursor 看不到）。`ls -g` / `remove --global` / `update -g` / `find`。约定见 Chiron `chr_9a228997ce`、`~/.hermes/AGENTS.md`、`.cursor/rules/agent-skills.mdc`、Playbook §6。Shell：`skills` / `skills-ls`；PATH 优先 `~/.hermes/node`（Node 26）
+- **Cursor 越用越聪明（2026-10-27）**：行为记忆真源 **`~/self-improving/`**（与 Hermes 共用）。Rule：`~/.cursor/rules/self-improving.mdc`（L1 落盘 → 硬约束升 L2 `.remember` → 知识走 Chiron）。全局 Skill 在 `~/.agents/skills/`（Cursor/Claude/Codex/Pi）。装完 ⌘Q 重开 Cursor。不装第二套 self-improving / proactive-agent / capability-evolver
+- **赚钱北极星 + 营销 Skill（2026-10-27）**：Rule `money-first.mdc` alwaysApply。赚钱向全局 Skill：`pricing`/`offers`/`copywriting`/`cro`/`customer-research`/`marketing-*`/`launch`/`seo-audit`/`ai-seo`/`programmatic-seo`/`lead-magnets`/`cold-email`/`aso`/`competitor-profiling`/`free-tools`/`churn-prevention`/`content-strategy`/`directory-submissions`/`marketing-psychology` + `stripe-best-practices` + `indie-hacker-strategy`/`cold-start-strategy` + `micro-saas-launcher` + `monetization-strategy` + `prd`/`product-lens`。Skill **按需匹配读取**，非每轮全开；要强触发可点名或说「按 pricing/launch skill」
+- **Chiron facet 卫生（2026-10-15）**：`projects`/`stacks`/`kinds` 须在 `taxonomy/facets.yaml`；**产品名只进 projects**（如 `radar`），禁止进 stacks。`new-unit.py` 校验；`validate-facets.py`→`index/facet-warnings.json`；Radar 沉淀 sanitize。契约见 `AGENT-CONTRACT.md` Facet hygiene
+- **REA（2026-10-15）**：Cursor MCP `rea` 已写入 `~/.cursor/mcp.json`（npx 走 `~/.hermes/node`）；Skill `reverse-engineer-anything` → `~/.agents/skills/` 并由 skills CLI 分发。刷新：`PATH="$HOME/.hermes/node/bin:$PATH" npx rea-agents@latest setup --client cursor -y`。未装 Hopper/Ghidra（原生反编译可选）。装完须 ⌘Q 重开 Cursor
+- **Cursor 扩展/编辑器（2026-10-15）**：Dart+Flutter、Swift（sswg.swift-lang+lldb）、Kotlin、Prettier、ESLint；`settings.json` 已开 formatOnSave / 按语言 tab / 排除 build·Pods·node_modules
+- **全栈默认偏好（2026-10-09）**：新项目有前端/后端时优先 **JS/TS + React**（Vite）；后端 Node/TS（Fastify/Hono）。既有 Python 工具链（如 Chiron）保持，由 JS 侧调用，不强制重写
+- **跨项目 Playbook（2026-10-09）**：`~/CursorWorkspace/docs/PROJECT-PLAYBOOK.md`；rule `project-playbook.mdc` alwaysApply；Chiron `chr_0bd313fe17`。信息产品必须采集≠成稿
+- Secrets never commit (`.env`, `volc-api.env`, Cursor API keys)
+- Config sync: `git@github.com:DogeCoding/HermesConfig.git` at `~/.hermes`
+- Workspaces live under `~/.hermes/workspace/`; Cursor projects under `~/CursorWorkspace/`
+- **Git / Cursor Workspace（2026-10-23 · OC-20）**：**一产品一 git 仓**（提交只在仓根）；Cursor 多根只做「视野」，禁止挂整棵 `~/Data`（只挂 `Chiron`）。推荐 `~/CursorWorkspace/workspaces/*.code-workspace`。私有 GitHub（`DogeCoding/`）：`radar`、`content-ingest`、`video-understand`、`VideoCut`（媒体/模型已 ignore）、`GlobalCommerce`、`GBinding`、`MVVMDemo`（Pods ignore）。Finance 有本地 git 尚无 origin。加减文件夹：Save Workspace As / Add Folder to Workspace。禁止对多根一键提交。
+- Feishu gateways: profiles `feishu-main`, `feishu-juyi`, `feishu-jingyu`
+- Models (Volc Coding Plan): see `MODEL-ALLOCATION.md`（2026-09 套餐：minimax-m3 / doubao-seed-2.1-turbo / glm-5.3 / kimi-k2.7-code 等）
+- Knowledge base **Chiron 唯一真源**：`/Users/graves/Data/Chiron`；**禁止**写 MyBlogData、**禁止**回流覆盖 Chiron；MyBlogData 只读归档（`CLAUDE.md` 已注）
+- **Chiron 产品/架构（2026-10-21 accepted）**：`docs/PRODUCT.md` + `docs/ARCHITECTURE.md`；立场=不换真源，演进检索/源追踪/导图视图；图谱 SCHEMA `status: accepted`；原则 P1–P7（内容≠展示、稳定 ID、git-crypt、双平面、人审、派生可重建、单一真源）
+- **Deposit Protocol + content-ingest（2026-10-21）**：每次沉淀必须图谱评估；无图 → `_proposals/` 人审；包 `~/CursorWorkspace/packages/content-ingest`（单测隔离）；Radar 拾穗主路径=分析落库，旧同步进「高级」；图谱 `knowledge-ops`；Playbook §4.1；`docs/跨项目知识复用机制.md` · `radar/docs/拾穗-分析落库.md`
+- **文档脊柱 / 长期记忆（2026-10-21）**：Playbook §0.3 + alwaysApply `documentation-spine.mdc`（user/hermes/CursorWorkspace）；产品索引 `~/CursorWorkspace/docs/产品目录.md`；Chiron `kops.docs`（`chr_8a5b2dd858`）。问「X 是什么」→ PRODUCT → 图谱，不靠聊天记忆。已补 PRODUCT+图谱：Finance/`finance`、GetMoney/`getmoney`、GlobalCommerce/`globalcommerce`、Hermes/`hermes`、VideoCut/`videocut`、content-ingest→`kops.ingest`、llm-api-relay→agent 绑定。新增长期产品同批 PRODUCT+Chiron，专题长文不能替代总览
+- **Radar 产品真源（2026-10-21）**：`radar/docs/PRODUCT.md`；Chiron 图谱 `radar` + hub `chr_5e9117b51f`；**改 web 必须 `npm run build -w web` 再 kickstart**（ai.radar.web 只服 dist，曾导致拾穗仍显示旧 UI）
+- **拾穗 UI**：宽屏双栏（左总结 / 右实操+沉淀）；流式进度；高级区任务化批量。实操一键仅白名单 `skills_add`/`rea_setup`（须确认风险+备份）。**知识库优先**：`glean_deposits` 按 URL 去重；写入后磁盘校验；失败分 stage 反馈；不静默改正式图谱
+- **Chiron 测试写入复原（2026-10-21/22）**：Agent 用 example.com / OC0x gate / smoke / 稳定性假链 / 临时 Netflix 验收卡等验证沉淀时，**测完必须删 unit + 卸挂载 + 相关 `_proposals` + `glean_deposits` 行并 rebuild indexes**；禁止把测试卡留在真源。
+- **deposit URL 规范化（2026-10-22）**：`normalizeSourceUrl` 去 `#rd`/utm/分享参数；微信长链只留 `__biz/mid/idx/sn`；lookup 另试 `sn:`；`npx tsx src/cli.ts repair-deposit-urls`（须 Node 25）
+- **FTA 掉线 / 飞书菜单（OC-18 · 2026-10-22）**：掉线整段只推一次（无码交互卡）；二维码/状态/日报走卡按钮或签名 URL。发「菜单」：Hermes 枢衡同 App 长连接 → `radar/scripts/feishu_bot_cmd.sh`（勿 Radar 再开 WS；勿用 Tailscale 当飞书 HTTP 回调）。CLI：`bot-menu` / `fta-qr`
+- **人生知识库 OC-19（2026-11-03 accepted）**：Chiron 定位升级「我的信息体」。图谱 `life`（身/心/关系/职业+编年）；kinds `event`/`baseline`；基线 `chr_df44003788`（private，git-crypt 已验密文）；方案 `Chiron/docs/人生知识库方案.md`；时间线 UI 原型 `taxonomy/layouts/preview-life-timeline.html`。**边界**：Radar 管流过（热点资讯），Chiron 管留下（我+助成长沉淀）。**用户事实**：1995 阴历8.1 城步生；湖大智能科学；爱奇艺→字节→得物→Gate（2026.4 裁）；0 收入第 7 月（红线已触发）；负债 130w；限高 (2024)沪0104执4190号（高少东，~3w，2024.7）；Kcex 被拒主因「诉讼太多」非限高。90 天：找工作 70/30 > 睡眠（固定起床锚点）> 体检（口腔筛查）> 副业小千 > 司法自查。法律文书只信 PDF 文本不信读图。**现金（2026-11-03）**：保生存 ≫ 解限高；限高和解/首付等首笔收入后再谈，不掏跑道现金换限高。
+- **目标公司 Pexar（2026-09）**：图谱 `career-pexar`；**你的定位=移动端 App**（桌面为官宣完整 Dashboard 主路径）；正文含 `app/mobile-remote.md`（手机推坞屏）；`projects: pexar` / `stacks: career`；`sensitivity: internal`；核心叙事：近场 Client + 共核状态 + 部门杠杆 + 话术/面试题
+- **IM 面试准备（2026-09-30）**：图谱 `career-im`；`projects: im-interview`；**无直接 IM Owner** + 飞书旁路诚实话术；详解卡含术语首次释义；9 道 interview；入口 `content/career-im/README.md`
+- **字节教育知识地图（2026-10-07）**：设计卡 `chr_9793e84c88`（§3.3：阈值/迟滞/松手吸 + **维内跟图缩放** + **切维旧消新现**；§4.5 可视 AABB）；面试 hub 已同步；视频 `~/Documents/8408bd18833c325e158527c22bff24fb.mp4`；**勿** sync `--seed-empty` 覆盖
+- 契约：`Chiron/AGENT-CONTRACT.md`；镜像 `~/.hermes/workspace/kb/AGENT-KB-CONTRACT.md`；rules：`knowledge-deposit.mdc`（user/hermes/CursorWorkspace）
+- **内容**：`content/<graph>/` Markdown vault；`units/<id>/` 元数据 + `body.path`；`scripts/sync-graph-content.py`
+- **索引自动更新**：`scripts/rebuild-indexes.sh` + `watch-indexes.sh`；LaunchAgent `ai.chiron.index-watch`（轮询 20s）；日志 `~/.local/state/chiron/index-watch.log`
+- Web UI 方案 D + 可收起侧栏；侧栏「面试答题」；`:9120` 短码 `k6d4vfv8`；静态 `~/.hermes/workspace/kb/web/static/`
+- **KB 主题（2026-10-26/27）**：chronicle/v1/dark/eye/v2/v3/study + 阅读向 **sepia/solar/nord/ink**（羊皮纸·日光·极光·墨夜）；须带齐语义 token（`--card-grad-end`/`--mm-*`/`--on-accent`/`--code-bg`…）；禁止卡片渐变/导图侧栏/canvas 节点写死编年深色；换主题派发 `chiron:theme`
+- **学习计划开课日（2026-10-28）**：`taxonomy/curricula` 双课 `start: 2026-10-28`；生成脚本 `scripts/generate_curricula.py` 的 `START`；改日期后重跑脚本
+- **知识卡 ≠ 答题卡**：浏览态知识卡；答题卡仅练习模式
+- **知识图谱**：`taxonomy/graphs/*.yaml` → `build-graphs-index.py` → `index/graphs.json`；`stacks` 绑 ios/android/flutter/client/agent(llm)
+- **图谱浏览默认放射导图 B（2026-10-21）**：KB `static/mindmap-radial.js` + 图谱页「导图/树」切换；默认 `mindmap`（`localStorage chiron.graphView`）；预览仍留 `taxonomy/layouts/preview-mindmap-film-catalog.html`
+- **Agent 图谱脊柱**：外部分类优先（Anthropic + ETCLOVG + LangGraph）；**不以本地 Harness 四平面为骨架**
+- **浏览导航**：大纲树；编年/列表默认隐藏 `interview`；Highlight.js + Mermaid（本地 vendor）
+- **统一检索（2026-10-22 OC-05）**：`build-search-index.py`→`index/search.json`；KB `GET /api/search?q=`；顶栏搜索分组展示图谱/节点/知识卡
+- **抖音 Cookie（最少操作）**：`capture_douyin_cookie.py` 弹浏览器，你只扫码；写入 `~/Data/.secrets/radar-personal/douyin_cookie.txt`；免手拷 DevTools
+- **抖音口播 ASR（OC-14 · 2026-10-22）**：ACK=`自动=否(不回填存量)` · `small` · 无云 · 删媒体 · P0+P1。**仅新增收藏** → `asr_pending`
+- **视频完整理解（OC-15 · 2026-10-22）**：通用包 `packages/video-understand`（先核心后 adapter）；V1=ASR+OCR · V2=小VLM按需 · 无云 · 3min · 并发1 · 删媒体；抖音经 `adapters.douyin`；Radar `workers/analyze_video.py`；蒸馏优先 `brief.md`（bodyPath）
+- **拾穗台账 OC-16（方案 2026-10-22）**：交互吸顶+列表自滚；默认同步仅收藏+翻页；删除=忽略+tombstone 防回流。文档 `radar/docs/拾穗-历史台账交互与同步.md`；ACK 前不动代码
+- iOS 图谱占位已补齐；本地看 `content/client-ios/_TREE.md`
+- **客户端总览（2026-10-07）**：图谱 `client` 13 节点 filled（跨端共通 + 三端入口，`content/client/`）；**`client-android` 19 / `client-flutter` 12 亦已 filled**（原全 empty）；补全脚本 `scripts/_bodies/fill_android_flutter_graphs.py`；sync 后父节点 partial 需强制 filled
+- **Agent 图谱（2026-10-09）**：32 节点全 filled（原 18 empty）；`content/agent/`；脚本 `fill_agent_im_tooling.py`；**勿**对已有 satellite 跑会 retarget body 的 sync
+- **IM stub / ios.tooling（2026-10-09）**：跳转入口可读；tooling 加厚；client-ios 54 filled
+- **本机常驻服务（2026-10-15）**：勿在 Cursor 终端当长期服务；用 LaunchAgent（`RunAtLoad`+`KeepAlive`）。三件套：`ai.radar.web` `:8730`；`ai.hermes.kb` `:9120`；Finance=`ai.finance.api` `:8000` + `ai.finance.ui` `:5173`（`~/GetMoney/Finance/deploy/`）。日志 `~/.local/state/{radar,finance}/`；KB 日志在 `~/.hermes/workspace/kb/web/server.*.log`
+- **Radar 情报站（2026-10-09 · Phase 1 已跑通）**：`~/CursorWorkspace/radar`；密钥 `~/Data/.secrets/radar.env`；短码路径 `/r/<RADAR_PATH_TOKEN>/`；`0.0.0.0:8730`+Tailscale；npm workspaces server/web；AI Provider+PromptStore+feedback；飞书推送已验；daily LaunchAgent `ai.radar.daily` 08:30；web 常驻 `ai.radar.web`；**勿**默认走系统代理（RADAR_KEEP_PROXY=1 才保留）；Hermes 替 morning-news 待 ≥3 日稳定
+- **Radar 视觉 A+D（2026-10-09）**：桌面编辑部日报 + 窄屏底栏；`compose_digest` 成稿；tip 只解析 HowToLiveBetter `book/` 的 `### N.`；飞书刊头不重复、页脚 Tailscale URL
+- **Radar 源/分类 UI（2026-10-09）**：新增走 Sheet 不占列表；源按分类分组；财经/政策进日报；RSS 走 Clash 快照，AI 直连
+- **Radar 平台心智（2026-10-09）**：助理开场不含天气数字（Soul 风骚积极活人感）；天气另栏；加密币设置 `markets.cryptos`；行情一行+More；情报集英文条目标题入库译中文
+- **Radar iOS 栏（2026-10-10）**：开发者向（Apple Developer News / Swift.org / Hacking with Swift / NSHipster）；Newsroom 降为消费侧；主题含暗黑/护眼
+- **Radar AI 栏（2026-10-10）**：显示名「AI」，排在 iOS 前；学/赚/创业/Agent；源含 OpenAI/Anthropic/DeepMind/HF/LangChain/SimonW/Latent Space/量子位/HN；机器之心 RSS 已关
+- **Radar GitHub 栏（2026-10-10）**：Trending 热门开源（GitHubTrendingRSS 日榜 all/TS/Python/Swift）；GitHub Blog 已关；抓取时补 ★/用途
+- **核心赚钱准则（2026-10-11）**：以**一人公司 / 自主创业**为目标；能力够时可注册公司。Radar 市场嗅探、项目分析、研报一律围绕「能否让 Graves 赚钱盈利」——优先可落地、可一人交付、有付费意愿的机会；参考「一人公司 80 创收项目」八大类（资产出租 / 知识内容 / 数字产品工具 / 投资财务 / 供应链渠道 / 企业服务 / AI数字营销 / 设计生活）做标签与筛选，宁缺毋滥
+- **方案必落盘（2026-10-11）**：确认的方案先写仓内 `docs/` 再实现；可复用进 Playbook；知识点进 Chiron
+- **Radar 飞书分流**：日报 → News（`FEISHU_CHAT_ID`）；项目嗅探/研报 → **项目群**（`FEISHU_PROJECT_CHAT_ID=oc_0a302c0d3c31504a5e06dd3c4d54fb6f`，非 News）
+- **Radar 项目嗅探 v4（已落地 2026-10-12）**：题材书房→控制室；控制室=五台面操作台（顶栏可收起；资料默认折叠；研判要点卡；MD 渲染）；Chiron `chr_590c27ab36`
+- **Radar 项目嗅探控制室 UI（2026-10-12）**：`ProjectConsole` + `MarkdownView(marked)`；概览/研判/启动/推进/复盘动作就近
+- **题材卡统计图标（2026-10-12）**：探针=在研 / 旗=立项 / ▶=开工 / ✓=完成 / 叠层=合计；旧研报已进冷宫并按 v4 重生
+- **嗅探画像（2026-10-12）**：`founder_profile`：2018 智能科学、客户端强、往 AI 转、可组队；一卡一主推；进空间默认概览+资料展开
+- **Radar 项目嗅探 v3（保留）**：孵化 `~/Data/radar/projects/`；一键 GetMoney；一卡一主推；值得做→PRD
+- **GetMoney**：个人赚钱项目工作区 `~/GetMoney`（已有 Finance / GlobalCommerce）
+- **Radar 国内信息源（2026-10-12）**：广角 KOL 三维标签（topics×roles×signals，含金融四分/AI实践/出海/本地生活）；白名单 `radar-cn/whitelist.json`；Cookie L4 `cn.l4.enabled` + `*_cookie.txt`；B站热门+UP（需 Cookie 或 rsshub_base）；日报强制中文；Chiron `chr_b6cef4ab95`
+- **Radar 个人信源沉淀 / 拾穗（2026-10-12）**：侧栏**拾穗** `#/glean`；双平面；微信粘贴+FTA Bot（`WECHAT_FILEHELPER_URL=http://127.0.0.1:8010`，`start_filehelper.sh`，扫码 `/webui`）；抖音 inbox/Cookie 同步 + yt-dlp + faster-whisper（`workers/.venv`，代理拉模型）；沉 Chiron 预览确认；数据 `~/Data/radar/personal/`；Chiron `chr_99fd5dd1a4`
+- **Radar 日报市场/Web3（2026-10-13）**：`markets.outlook` 敢给 A股+美股方向；财经优先译中+股市过滤；lane `web3`；源含 36氪快讯/Solidot/V2EX/爱范儿/少数派；iOS 重点 [老司机周报](https://github.com/SwiftOldDriver/iOS-Weekly) `releases.atom`；方案 `docs/日报市场与Web3.md`
+- **Radar 日报栏位重排（2026-10-15）**：排序 AI→iOS→Agent→GitHub→Web3→财经→电子消费→政治；人生建议不动；B站/公众号/小红书/抖音=渠道（`in_digest=0`），有用条目归主题栏；AI/Agent 拆分；Agent 源含 Claude Code/browser-use/r/cursor 等；outlook 本地兜底；方案 `docs/日报栏位与渠道.md`
+- **Radar 情报集主题树（2026-10-23 · OC-19）**：Domain/Topic；大类含 GitHub/Web3/**客户端研发**（原 iOS 更名）；**已撤 Web3 招聘**（英文板不贴合；TG 方案 `情报集-Telegram招聘进料.md`）；日更=全 Domain 宽采(80/源)+挂 Topic+译中+日报精推。文档 `情报集-主题树与日更搜集.md`
+
+- **Radar 情报基底（2026-10-16）**：日报与嗅探共用 `items`。`lane_id`/`origin_lane` 保持来源；`digest_lane`+`score` 给日报；`opportunity`+`sniff_topics` 给嗅探。渠道归类不覆盖 `lane_id`。72h 内 `cluster_key` 去重。国内源含 36氪快讯、36氪 AI 文章、虎嗅、果壳科学人。方案 `radar/docs/情报基底.md`
+- **Radar 日报硬闸（2026-10-15）**：市场速览=复盘（take）+ 方向判断（outlook）分行展示、禁「数字以脚本拉取为准」；条目禁「国际要闻：」「· 要闻」壳与摘要复读标题（`stripNewsShell`/`zh_fallback`）；GitHub 简介只写用途/近况，不要主要语言与星标；政治栏英文不得被 filter 掉；LLM 挂了也要出中文骨架；digest/CLI 用 nvm Node 25（与 better-sqlite3 一致）
+- **Radar 嗅探研报硬闸（2026-10-13）**：必填 `acquisition`（获客）/`monetize`（赚钱）/`unknowns`（环境未知）；缺则 trust 不可执行；禁止把大厂案例脑补成可卖通用 Agent；假切口直接删（例：`mp_eb6b22fbaf47` 回归测试 Agent 已硬删）
+- **iOS 并发基础（2026-09-29）**：`ios.language.concurrency` 下拆 GCD / 锁与同步 / Swift Concurrency；`ios.platform.threading.runloop`
+- **锁篇面试点**：类型（自旋/互斥/递归/读写/条件/信号量）原理 + iOS API 对照（unfair/NSLock/Recursive/rwlock/Semaphore…）；OSSpinLock 废弃原因
+- **iOS 中高级设计脊柱（2026-09-29）**：`ios.biz-design` + `ios.sdk-design`；正文 `content/client-ios/{biz,sdk}-design/`；配套 6 道 design interview；复用流畅度 B.3 / 交易 B.9
+- **设计卡模板（十节）**：0 一句话 → 1 问题动机(+1.1 深入) → 2 适用场景 → 3 架构图 → 4 流程图 → 5 数据结构 → 6 并发 → 7 性能 → 8 Swift → 9 清单 → 10 面试；脚本 `scripts/_expand_design_cards.py`
+- **设计卡代码**：Swift 示意保留函数间空行；渲染 `join("")` + language-swift 高亮
+- 练习模式：分类多选 → 首个未答；Cursor SDK `/api/review`（`review_agent.mjs` + NODE_BIN）
+- 历史：MyBlogData 已全量迁入（只读）；`links.source.system: myblog` 仅溯源
+- **interview-quiz 已废弃**：`/Users/graves/Data/Archive/interview-quiz`；勿再启 `:8787`
+- Do not use Cursor SDK as Hermes main LLM provider（答题评审除外）
+
+- **Chiron 手机壳（2026-10-29）**：Safari「请求桌面网站」会 spoof 宽视口；靠 `isMobileShell`（coarse/touch+短边≤920）+ `.touch-ui` CSS；chrome 监听在 API 前绑定。入口仍 `http://100.87.253.92:9120/c/k6d4vfv8/`；静态 `?v=` 缓存戳
+
+- **日新求职节奏（2026-11-03）**：常态=脉脉+TG 扫盘 15–30min + 学习/STAR 口述为主；简历不日常改；有面试邀请再切冲刺。飞书特训压成 3×60min 高杠杆块。
