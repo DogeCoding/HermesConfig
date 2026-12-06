@@ -232,6 +232,19 @@
     return `${y}-${m}-${d}`;
   }
 
+  /** 下一执行周一（已是周一则取当天；日新 06:00 换日规则同 todayIso） */
+  function nextMondayIso() {
+    const parts = todayIso().split("-").map(Number);
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    const wd = dt.getDay(); // 0=Sun
+    const add = wd === 1 ? 0 : wd === 0 ? 1 : (8 - wd);
+    dt.setDate(dt.getDate() + add);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   function createController(opts) {
     const state = {
       view: "today",
@@ -1008,11 +1021,11 @@
         ? tasks
             .map((task) => {
               const st = task.done ? "is-done" : task.drift ? "is-drift" : task.date === todayIso() ? "is-due" : "";
-              const stLabel = task.done ? "完成" : task.drift ? "过日" : task.date === todayIso() ? "今天" : (task.date || "").slice(5);
+              const stLabel = task.done ? "完成" : task.drift ? "待改期" : task.date === todayIso() ? "今天" : (task.date || "").slice(5);
               const acts = task.done
                 ? ""
                 : `<div class="acts">
-                    <button type="button" class="ghost" data-mgmt-plan-tomorrow="${esc(task.id)}">改明天</button>
+                    <button type="button" class="ghost" data-mgmt-plan-tomorrow="${esc(task.id)}">改周一</button>
                     <button type="button" class="ghost" data-mgmt-plan-date="${esc(task.id)}" data-date="${esc(task.date || "")}">改期</button>
                   </div>`;
               return `<div class="rx-wb-task">
@@ -1108,12 +1121,12 @@
           <div class="rx-wb">
             <div class="rx-wb-head">
               <strong>${esc((wb.series && wb.series.zh) || selected || "系列")}</strong>
-              <span class="rx-wb-prog">${wb.done || 0}/${wb.total || 0} · 今日待做 ${wb.today_due || 0} · 偏移 ${wb.drift || 0}</span>
+              <span class="rx-wb-prog">${wb.done || 0}/${wb.total || 0} · 今日待做 ${wb.today_due || 0} · 待改期 ${wb.drift || 0}</span>
             </div>
             <div class="rx-wb-bar"><i style="width:${pct}%"></i></div>
             <div class="rx-mgmt-acts">
               <button type="button" class="ghost" data-mgmt-series-replan>重新梳理编排</button>
-              <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"}>过日批量改明天</button>
+              <button type="button" class="ghost" data-mgmt-series-drift ${wb.drift ? "" : "disabled"}>待改期批量改周一</button>
             </div>
             ${taskRows}
             ${seriesForm}
@@ -1832,11 +1845,12 @@
       });
       root.querySelectorAll("[data-mgmt-series-drift]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          if (!confirm("把本系列所有过日未勾任务改到今天？")) return;
+          const mon = nextMondayIso();
+          if (!confirm(`把本系列所有「待改期」未勾任务改到周一（${mon}）？`)) return;
           try {
             const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
               method: "POST",
-              body: JSON.stringify({ batch_drift: true, series_id: state.manageSeries, date: todayIso() }),
+              body: JSON.stringify({ batch_drift: true, series_id: state.manageSeries, date: mon }),
             });
             state.manage = res.manage; softRerender();
           } catch (err) { alert(String(err.message || err)); }
@@ -1844,8 +1858,7 @@
       });
       root.querySelectorAll("[data-mgmt-plan-tomorrow]").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          const d = new Date(); d.setDate(d.getDate() + 1);
-          const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          const iso = nextMondayIso();
           try {
             const res = await api(opts.base(), "/api/rixin/manage/plan-reschedule", {
               method: "POST", body: JSON.stringify({ todo_id: btn.getAttribute("data-mgmt-plan-tomorrow"), date: iso }),

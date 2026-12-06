@@ -142,7 +142,11 @@ def week_plan_todos(chiron: Path, week_start: date) -> list[dict]:
 
 
 def series_tasks(chiron: Path, series: dict, week_start: date) -> list[dict]:
-    items = [t for t in week_plan_todos(chiron, week_start) if _todo_matches_series(t, series)]
+    # 已顺延/不追补的不占工作台，避免「待改期」堆旧债
+    items = [
+        t for t in week_plan_todos(chiron, week_start)
+        if _todo_matches_series(t, series) and not t.get("deferred")
+    ]
     items.sort(key=lambda x: (x.get("date") or "", x.get("id") or ""))
     return items
 
@@ -282,17 +286,18 @@ def reschedule_drift_batch(
 
 
 def _heuristic_propose(*, name: str, goal: str, mode: str, existing: list[dict], week_start: date) -> list[dict]:
-    """无 LLM 时的可审草案：按目标句拆天，或基于现有任务重排过日项。"""
+    """无 LLM 时的可审草案：按目标句拆天，或基于现有任务从下周一开始重排。"""
     today = rixin_store.rixin_today()
-    start = max(week_start, today)
+    # 周末/已过工作日：从下一执行周一开始铺；周一当天则从周一
+    wd = today.weekday()  # 0=Mon
+    next_mon = today if wd == 0 else today + timedelta(days=(7 - wd) % 7)
+    start = max(week_start, next_mon)
     drafts = []
     if mode == "replan" and existing:
-        # keep unfinished, pack from today
-        pending = [t for t in existing if not t.get("done")]
+        # keep unfinished (skip deferred), one task per weekday from Monday
+        pending = [t for t in existing if not t.get("done") and not t.get("deferred")]
         for i, t in enumerate(pending):
-            d = start + timedelta(days=min(i // 2, 6 - (start - week_start).days))
-            if d > week_start + timedelta(days=6):
-                d = week_start + timedelta(days=6)
+            d = start + timedelta(days=min(i, 4))  # Mon–Fri
             drafts.append({
                 "id": t.get("id") or f"draft-{i}",
                 "title": t.get("title"),
