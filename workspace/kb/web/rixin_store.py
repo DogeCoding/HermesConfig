@@ -1067,8 +1067,26 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
         })
     week_left = budget - spent_sum if budget else None
     ai_m = ai_month_spent(chiron)
+    # 按「本周能支配」推算账面还能撑几整周（不含未到账收入）
+    runway_weeks = None
+    runway_weeks_line = "先设本周能支配，才能估算还能撑几周"
+    tone = "unset"  # unset | ok | warn | bad
     if budget > 0:
-        line = f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left} · {ai_m['line']}"
+        runway_weeks = int(now_cash // budget) if budget else 0
+        runway_weeks = max(0, runway_weeks)
+        if runway_weeks <= 1:
+            tone = "bad"
+            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周 — 很紧，先砍支出或推进账"
+        elif runway_weeks <= 4:
+            tone = "warn"
+            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周 — 注意控花"
+        else:
+            tone = "ok"
+            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周"
+        line = (
+            f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left} · "
+            f"还能撑 {runway_weeks} 周 · {ai_m['line']}"
+        )
     else:
         line = f"本周能支配未设 · 去管理页按周分配 · {ai_m['line']}"
     return {
@@ -1080,6 +1098,9 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
         "week_remaining": week_left,
         "monthly_burn": burn,
         "runway_days": runway_days(chiron),
+        "runway_weeks": runway_weeks,
+        "runway_weeks_line": runway_weeks_line,
+        "tone": tone,
         "allocated_sum": allocated_sum,
         "unallocated": max(0, budget - allocated_sum) if budget else now_cash - allocated_sum,
         "envelopes": envelopes,

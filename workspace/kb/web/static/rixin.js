@@ -414,14 +414,56 @@
 
     /* ---------------- 今日页 ---------------- */
 
+    function moneyEnv() {
+      return (state.manage && state.manage.money)
+        || (state.stats && state.stats.envelopes)
+        || {};
+    }
+
+    /** 醒目用钱条：本周可用 + 按周限额还能撑几周 */
+    function moneyBannerHtml(place) {
+      const env = moneyEnv();
+      const budget = env.budget != null ? Number(env.budget) : 0;
+      const spent = env.spent_sum != null ? Number(env.spent_sum) : 0;
+      const left = env.week_remaining != null ? Number(env.week_remaining) : (budget ? budget - spent : null);
+      const cash = env.cash_now != null ? Number(env.cash_now) : null;
+      const weeks = env.runway_weeks;
+      const tone = env.tone || (budget > 0 ? "ok" : "unset");
+      const weeksLine = env.runway_weeks_line
+        || (budget > 0 ? `按每周 ${budget}，估算还能撑 ${weeks} 周` : "去管理页设置本周能支配");
+      const leftLabel = left == null ? "未设" : String(left);
+      const goManage = place === "week"
+        ? `<button type="button" class="ghost" data-rx-open-manage>去管理设置</button>`
+        : "";
+      return `<aside class="rx-money-banner tone-${esc(tone)}" role="status">
+        <div class="rx-money-banner-main">
+          <div class="rx-money-banner-cell">
+            <span class="rx-money-banner-k">本周可用</span>
+            <strong>${esc(leftLabel)}</strong>
+            <span class="rx-hint">${budget > 0 ? `限额 ${budget} · 已花 ${spent}` : "限额未设"}</span>
+          </div>
+          <div class="rx-money-banner-cell">
+            <span class="rx-money-banner-k">还能撑</span>
+            <strong>${weeks == null ? "—" : `${weeks}<em>周</em>`}</strong>
+            <span class="rx-hint">账面 ${cash == null ? "—" : cash}</span>
+          </div>
+        </div>
+        <p class="rx-money-banner-line">${esc(weeksLine)}</p>
+        ${goManage}
+      </aside>`;
+    }
+
     function statsStripHtml() {
       const st = state.stats || {};
       const streak = st.streak ?? 0;
       const runway = st.cash && st.cash.runway_days != null ? st.cash.runway_days : null;
       const rate = st.todos ? Math.round((st.todos.rate || 0) * 100) : 0;
+      const env = moneyEnv();
+      const weeks = env.runway_weeks;
       return `<div class="rx-stats">
         <div class="rx-stat"><strong data-count="${streak}">0</strong><span>连续天数</span></div>
         <div class="rx-stat"><strong>${runway == null ? "—" : `<span data-count="${runway}">0</span><em>天</em>`}</strong><span>现金跑道</span></div>
+        <div class="rx-stat"><strong>${weeks == null ? "—" : `<span data-count="${weeks}">0</span><em>周</em>`}</strong><span>按周还能撑</span></div>
         <div class="rx-stat"><strong><span data-count="${rate}">0</span><em>%</em></strong><span>本周完成</span></div>
       </div>`;
     }
@@ -894,6 +936,7 @@
           ${statsStripHtml()}
         </header>
         ${tabsHtml()}
+        ${moneyBannerHtml("week")}
         ${filterBar}
         <div class="rx-week-strip">${cells}</div>
         ${detail}
@@ -1145,6 +1188,7 @@
           </div>
         </section>
         <section class="rx-mgmt-money">
+          <div style="grid-column:1/-1">${moneyBannerHtml("manage")}</div>
           <div class="rx-env-cell"><span class="rx-hint">账面</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
           <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
           ${envRows}
@@ -1831,6 +1875,8 @@
             if (state.stats) state.stats.envelopes = res.envelopes;
             state.moneySheetOpen = false;
             softRerender();
+            const tip = (res.envelopes && res.envelopes.runway_weeks_line) || "已保存本周用钱";
+            alert(tip);
           } catch (err) { alert(String(err.message || err)); }
         });
       });
@@ -2033,6 +2079,14 @@
             });
             state.manage = res.manage; softRerender();
           } catch (err) { alert(String(err.message || err)); }
+        });
+      });
+      root.querySelectorAll("[data-rx-open-manage]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (typeof opts.setRixinView === "function") opts.setRixinView("manage");
+          state.view = "manage";
+          await loadManage();
+          softRerender();
         });
       });
       root.querySelectorAll("[data-rx-tab]").forEach((btn) => {

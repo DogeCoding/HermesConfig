@@ -1194,6 +1194,67 @@
 .rx-money-hint { font-size: 0.72rem; color: var(--ink-dim); margin: 0.25rem 0; }
 .rx-money-hint.is-bad { color: #c97a6a; }
 .rx-money-hint.is-ok { color: #7db87a; }
+/* 周历/管理：本周可用 + 还能撑几周 */
+.rx-money-banner {
+  margin: 0.65rem 0 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
+  display: grid;
+  gap: 0.45rem;
+}
+.rx-money-banner.tone-ok {
+  border-color: color-mix(in srgb, #7db87a 55%, var(--line));
+  background: color-mix(in srgb, #7db87a 10%, var(--bg-elev));
+}
+.rx-money-banner.tone-warn {
+  border-color: color-mix(in srgb, #d4a84b 60%, var(--line));
+  background: color-mix(in srgb, #d4a84b 12%, var(--bg-elev));
+}
+.rx-money-banner.tone-bad {
+  border-color: color-mix(in srgb, #c97a6a 65%, var(--line));
+  background: color-mix(in srgb, #c97a6a 14%, var(--bg-elev));
+}
+.rx-money-banner.tone-unset {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
+}
+.rx-money-banner-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+.rx-money-banner-k {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 0.15rem;
+}
+.rx-money-banner-cell strong {
+  display: block;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.rx-money-banner-cell strong em {
+  font-style: normal;
+  font-size: 0.85rem;
+  margin-left: 0.15rem;
+  color: var(--ink-dim);
+}
+.rx-money-banner-line {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.rx-money-banner .ghost { justify-self: start; }
 .rx-series-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.55rem 0 0.35rem; }
 .rx-chip-btn {
   border: 1px solid var(--line); background: transparent; color: var(--ink);
