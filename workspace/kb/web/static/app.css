@@ -1788,6 +1788,39 @@ button { font: inherit; cursor: pointer; }
   gap: 0.75rem;
   margin-bottom: 0.85rem;
   flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+  padding: 0.15rem 0 0.45rem;
+}
+.nav-back {
+  border: 1px solid var(--line);
+  background: var(--bg-elev, var(--surface-muted, transparent));
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 0.38rem 0.75rem;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.nav-back:hover,
+.nav-back:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+.main-toolbar .crumb button.nav-back {
+  background: var(--bg-elev, var(--surface-muted, transparent));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.32rem 0.7rem;
+  color: var(--ink);
+}
+.main-toolbar .crumb button.nav-back:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .kb-content a.kb-md-link {
   color: var(--accent);
@@ -2474,6 +2507,17 @@ button { font: inherit; cursor: pointer; }
 }
 .shell.practice-on.collapsed {
   grid-template-columns: 0 minmax(0, 1fr);
+}
+/* 手机/触控：练习态不能锁 320px 侧栏，否则主区被挤成一条黑缝；跟普通抽屉布局 */
+@media (max-width: 860px), (max-device-width: 920px) and (hover: none) {
+  .shell.practice-on,
+  .shell.practice-on.collapsed {
+    grid-template-columns: 1fr;
+  }
+}
+.shell.touch-ui.practice-on,
+.shell.touch-ui.practice-on.collapsed {
+  grid-template-columns: 1fr;
 }
 .shell.practice-on .main-col {
   display: flex;

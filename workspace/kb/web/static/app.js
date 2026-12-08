@@ -76,6 +76,8 @@
     rixinMode: false,
     rixinView: "today",
     theme: "chronicle",
+    /* 打开知识点前的页面。hash 用 replaceState，浏览器后退回不到上一页。 */
+    navStack: [],
   };
 
   let rixinCtrl = null;
@@ -848,6 +850,7 @@
     state.unitId = null;
     state.unitDetail = null;
     if (facetDim && facetValue) state.filters[facetDim] = facetValue;
+    revealMainAfterNav();
     render();
     return true;
   }
@@ -862,7 +865,7 @@
 
   function graphGoBack() {
     if (state.unitId) {
-      clearUnit();
+      goBack();
       return;
     }
     if (state.graphPath.length > 1) {
@@ -870,6 +873,10 @@
       state.unitId = null;
       state.unitDetail = null;
       render();
+      return;
+    }
+    if (state.navStack.length) {
+      goBack();
       return;
     }
     // leave graph → back to dimension category pick for stacks if filter set
@@ -895,6 +902,97 @@
     state.unitId = null;
     state.unitDetail = null;
     state.pickingDim = null;
+    render();
+  }
+
+  function captureOrigin() {
+    return {
+      rixinMode: state.rixinMode,
+      rixinView: state.rixinView,
+      graphId: state.graphId,
+      graphPath: (state.graphPath || []).slice(),
+      graphExpanded: { ...(state.graphExpanded || {}) },
+      graphCollapsed: { ...(state.graphCollapsed || {}) },
+      practiceMode: state.practiceMode,
+      unitId: state.unitId,
+      pickingDim: state.pickingDim,
+      pickingGraphs: state.pickingGraphs,
+      q: state.q,
+      filters: { ...state.filters },
+    };
+  }
+
+  function pushOrigin() {
+    /* 练习里换题不记栈，上一题/下一题自己管 */
+    if (state.practiceMode && state.unitId) return;
+    const origin = captureOrigin();
+    const top = state.navStack[state.navStack.length - 1];
+    if (
+      top &&
+      top.unitId === origin.unitId &&
+      top.rixinMode === origin.rixinMode &&
+      top.graphId === origin.graphId &&
+      top.practiceMode === origin.practiceMode &&
+      top.q === origin.q &&
+      (top.graphPath || []).join(",") === (origin.graphPath || []).join(",")
+    ) {
+      return;
+    }
+    state.navStack.push(origin);
+    if (state.navStack.length > 40) state.navStack.shift();
+  }
+
+  function backTargetLabel() {
+    const origin = state.navStack[state.navStack.length - 1];
+    if (!origin) {
+      if (state.unitId && state.graphId) return "← 返回图谱";
+      return "";
+    }
+    if (origin.unitId) return "← 返回上一篇";
+    if (origin.rixinMode) return "← 返回日新";
+    if (origin.graphId) return "← 返回图谱";
+    if (origin.q) return "← 返回搜索";
+    if (origin.practiceMode) return "← 返回练习";
+    return "← 返回";
+  }
+
+  function backButtonHtml(id) {
+    if (!state.unitId) return "";
+    const label = backTargetLabel();
+    if (!label) return "";
+    return `<button type="button" class="nav-back" id="${id}" data-nav="back">${label}</button>`;
+  }
+
+  function crumbBackPrefix() {
+    const btn = backButtonHtml("nav-back-crumb");
+    return btn ? `${btn}<span class="sep">/</span>` : "";
+  }
+
+  function goBack() {
+    const origin = state.navStack.pop();
+    if (!origin) {
+      if (state.graphId) backToGraph();
+      else clearUnit();
+      return;
+    }
+    state.rixinMode = !!origin.rixinMode;
+    state.rixinView = origin.rixinView || "today";
+    state.settingsMode = false;
+    state.graphId = origin.graphId;
+    state.graphPath = origin.graphPath || [];
+    state.graphExpanded = origin.graphExpanded || {};
+    state.graphCollapsed = origin.graphCollapsed || {};
+    state.practiceMode = !!origin.practiceMode;
+    state.pickingDim = origin.pickingDim;
+    state.pickingGraphs = !!origin.pickingGraphs;
+    state.q = origin.q || "";
+    if (origin.filters) state.filters = origin.filters;
+    if (origin.unitId) {
+      openUnit(origin.unitId, { push: false });
+      return;
+    }
+    state.unitId = null;
+    state.unitDetail = null;
     render();
   }
 
@@ -1030,24 +1128,28 @@
   }
 
   function openPracticeUnit(id) {
+    if (!(state.practiceMode && state.unitId === id)) pushOrigin();
     state.practiceMode = true;
     state.pickingDim = null;
     for (const d of DIMS) state.filters[d.id] = null;
     state.q = "";
     revealMainAfterNav();
-    openUnit(id);
+    openUnit(id, { push: false });
   }
 
-  function openUnit(id) {
+  function openUnit(id, opts) {
+    if (!id) return;
+    const push = !opts || opts.push !== false;
     state.settingsMode = false;
 
-    state.rixinMode = false;
-
-    // 浏览态点到面试题 → 进入练习答题卡，不嵌在知识卡里
+    // 浏览态点到面试题 → 进入练习答题卡，不嵌在知识卡里。
+    // 必须在清掉日新模式之前记栈，否则返回时不知道是从复习页进来的。
     if (!state.practiceMode && catalogIsInterview(id)) {
       openPracticeUnit(id);
       return;
     }
+    if (push && state.unitId !== id) pushOrigin();
+    state.rixinMode = false;
 
     const prev = state.unitDetail;
     const softSwap =
@@ -1299,12 +1401,14 @@
       return;
     }
     if (state.practiceMode) {
-      el.innerHTML = `<button type="button" data-nav="home">编年</button><span class="sep">/</span><span>面试练习</span>${
+      el.innerHTML = `${crumbBackPrefix()}<button type="button" data-nav="home">编年</button><span class="sep">/</span><span>面试练习</span>${
         state.unitId ? `<span class="sep">/</span><span>答题</span>` : ""
       }`;
       el.querySelectorAll("[data-nav]").forEach((b) => {
         b.addEventListener("click", () => {
-          if (b.getAttribute("data-nav") === "home") goHome();
+          const nav = b.getAttribute("data-nav");
+          if (nav === "home") goHome();
+          if (nav === "back") goBack();
         });
       });
       return;
@@ -1352,11 +1456,12 @@
       }
       if (m === "detail") parts.push(`<span class="sep">/</span><span>详情</span>`);
     }
-    el.innerHTML = parts.join("");
+    el.innerHTML = crumbBackPrefix() + parts.join("");
     el.querySelectorAll("[data-nav]").forEach((b) => {
       b.addEventListener("click", () => {
         const nav = b.getAttribute("data-nav");
         if (nav === "home") goHome();
+        if (nav === "back") goBack();
         if (nav === "graph-root") {
           const g = currentGraph();
           state.graphPath = g && g.root_id ? [g.root_id] : [];
@@ -1371,7 +1476,11 @@
           state.unitDetail = null;
           render();
         }
-        if (nav === "back-graph") backToGraph();
+        if (nav === "back-graph") {
+          const top = state.navStack[state.navStack.length - 1];
+          if (top && !top.unitId && top.graphId === state.graphId) state.navStack.pop();
+          backToGraph();
+        }
       });
     });
   }
@@ -1547,16 +1656,10 @@
           .join("")}</ul>`
       : `<p class="muted">暂无关联面试题（可从本知识点的分册「面试项」导入）</p>`;
 
-    const graphBar = state.graphId
-      ? `<div class="kb-toolbar">
-          <button type="button" class="quiz-btn ghost" id="kb-back-graph">← 回图谱</button>
-          <span class="muted">点面包屑也可回到树上任一环</span>
-        </div>`
-      : "";
+    // 返回只保留顶栏 crumb（crumbBackPrefix），避免与卡内「← 返回日新」重复
 
     return `<article class="detail-wrap knowledge-mode">
       <div class="kb-body">
-        ${graphBar}
         <div class="tags kb-tags">${tags.join("")}</div>
         <h1>${esc(d.title || d.id)}</h1>
         <div class="detail-body kb-content">${mdToHtml(stripLeadingTitleH1(d.body || "", d.title || ""))}</div>
@@ -1588,8 +1691,6 @@
   }
 
   function bindKnowledgeDetail() {
-    const back = $("#kb-back-graph");
-    if (back) back.addEventListener("click", backToGraph);
     document.querySelectorAll("#main [data-unit]").forEach((b) => {
       b.addEventListener("click", (e) => {
         e.preventDefault();
@@ -1629,6 +1730,7 @@
           <span class="quiz-pos muted">${esc(pos)}</span>
         </div>
         <div class="quiz-nav">
+          ${backButtonHtml("quiz-back")}
           <button type="button" class="quiz-btn ghost" id="quiz-prev" ${nav.hasPrev ? "" : "disabled"}>上一题</button>
           <button type="button" class="quiz-btn ghost" id="quiz-next" ${nav.hasNext ? "" : "disabled"}>下一题</button>
           <button type="button" class="quiz-btn ghost" id="quiz-rand">随机</button>
@@ -1671,6 +1773,8 @@
   }
 
   function bindQuizDetail(d) {
+    const back = $("#quiz-back");
+    if (back) back.addEventListener("click", goBack);
     const reveal = $("#quiz-reveal");
     const hide = $("#quiz-hide");
     const ans = $("#quiz-answer");
@@ -1824,7 +1928,9 @@
         return;
       }
       if (state.unitDetail.error) {
-        el.innerHTML = `<div class="empty">无法读取该知识点（可能是 private 未 unlock）</div>`;
+        el.innerHTML = `<div class="kb-toolbar">${backButtonHtml("nav-back-err")}</div><div class="empty">无法读取该知识点（可能是 private 未 unlock）</div>`;
+        const errBack = $("#nav-back-err");
+        if (errBack) errBack.addEventListener("click", goBack);
         return;
       }
       const d = state.unitDetail;
@@ -1943,6 +2049,8 @@
           <ul class="graph-tree root">${treeRow(rootId, 0)}</ul>
         </div>`;
 
+      const graphBackText =
+        state.graphPath.length <= 1 && backTargetLabel() ? backTargetLabel() : "← 返回上一层";
       el.innerHTML = `
         <div class="section-head graph-head">
           <div>
@@ -1958,7 +2066,7 @@
                 viewMode === "tree" ? "is-active" : ""
               }" id="graph-view-tree">树</button>
             </div>
-            <button type="button" class="quiz-btn ghost" id="graph-back">← 返回上一层</button>
+            <button type="button" class="quiz-btn ghost" id="graph-back">${graphBackText}</button>
           </div>
         </div>
         ${body}`;
@@ -2290,7 +2398,9 @@
         if (uid) openUnit(uid);
       },
       openGraphNode: (graphId, nodeId) => {
+        pushOrigin();
         state.rixinMode = false;
+        state.practiceMode = false;
         state.graphId = graphId || null;
         state.graphPath = nodeId ? [nodeId] : [];
         state.pickingDim = null;
@@ -2302,6 +2412,7 @@
             state.graphPath = [g.root_id, nodeId];
           }
         }
+        revealMainAfterNav();
         render();
       },
     });
