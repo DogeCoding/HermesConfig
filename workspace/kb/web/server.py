@@ -534,7 +534,7 @@ INDEX_HTML = """<!doctype html>
   <script src="__BASE__/static/mindmap-radial.js"></script>
   <script src="__BASE__/static/practice.js?v=m2"></script>
   <script src="__BASE__/static/rixin-share.js?v=m8"></script>
-  <script src="__BASE__/static/rixin.js?v=m39"></script>
+  <script src="__BASE__/static/rixin.js?v=m40"></script>
   <script src="__BASE__/static/app.js?v=m12"></script>
 </body>
 </html>
@@ -1037,7 +1037,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/rixin/manage/money":
-            # 一张表：账面 + 本周能支配 + 四信封
+            # 一张表：账面 + 本周能支配 + 信封
             week_raw = payload.get("week_start")
             week = None
             if week_raw:

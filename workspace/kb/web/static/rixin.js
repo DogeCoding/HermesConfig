@@ -30,6 +30,8 @@
     { id: "food", zh: "餐饮" },
     { id: "betel_smoke", zh: "烟槟榔" },
     { id: "fun", zh: "娱乐" },
+    { id: "transit", zh: "交通" },
+    { id: "daily", zh: "日常生活品" },
     { id: "ai", zh: "AI订阅" },
     { id: "other", zh: "其他" },
   ];

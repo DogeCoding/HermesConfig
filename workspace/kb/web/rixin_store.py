@@ -29,24 +29,28 @@ METRIC_FIELDS = [
 METRIC_INTS = set(METRIC_FIELDS)  # 全部为整数步进；wake/mood/note/diet/收支类别 单独处理
 DIET_STATUS = {"ok", "over", "out"}  # 按计划 / 多吃了 / 外食或暴食
 # 日花费类别 = 周信封（对齐管理页用钱）；含月度 AI 订阅/购买
-EXPENSE_CATS = {"food", "betel_smoke", "fun", "ai", "other"}
+EXPENSE_CATS = {"food", "betel_smoke", "fun", "transit", "daily", "ai", "other"}
 INCOME_CATS = {"job", "gig", "benefit", "other_in"}
 EXPENSE_CAT_ZH = {
     "food": "餐饮",
     "betel_smoke": "烟槟榔",
     "fun": "娱乐",
+    "transit": "交通",
+    "daily": "日常生活品",
     "ai": "AI订阅",
     "other": "其他",
 }
 INCOME_CAT_ZH = {
     "job": "工资", "gig": "兼职", "benefit": "补助提取", "other_in": "其他",
 }
-# 用钱信封（不配房租）：餐饮 / 烟槟榔 / 娱乐 / AI订阅 / 其他
-ENVELOPE_IDS = ("food", "betel_smoke", "fun", "ai", "other")
+# 用钱信封（不配房租）：餐饮 / 烟槟榔 / 娱乐 / 交通 / 日常生活品 / AI订阅 / 其他
+ENVELOPE_IDS = ("food", "betel_smoke", "fun", "transit", "daily", "ai", "other")
 ENVELOPE_ZH = {
     "food": "餐饮",
     "betel_smoke": "烟槟榔",
     "fun": "娱乐",
+    "transit": "交通",
+    "daily": "日常生活品",
     "ai": "AI订阅",
     "other": "其他",
 }
@@ -54,13 +58,13 @@ EXPENSE_TO_ENVELOPE = {
     "food": "food",
     "betel_smoke": "betel_smoke",
     "fun": "fun",
+    "transit": "transit",
+    "daily": "daily",
     "ai": "ai",
     "other": "other",
-    # 旧日志类别归入「其他」
+    # 旧日志类别
     "other_out": "other",
-    "transit": "other",
     "housing": "other",
-    "daily": "other",
 }
 
 
