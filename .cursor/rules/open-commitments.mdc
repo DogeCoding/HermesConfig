@@ -1,0 +1,13 @@
+---
+description: 未兑现承诺强制清单，防止压缩/捷径丢需求
+alwaysApply: true
+---
+
+# Open Commitments（强制）
+
+1. **真源**：`~/CursorWorkspace/docs/OPEN-COMMITMENTS.md`
+2. **每轮相关任务**：先读该文件；相关 `open`/`partial` 必须进本轮 TODO。
+3. **新需求用户确认后**：先在 OPEN-COMMITMENTS 加行，再写代码。
+4. **捷径**（如「少操作」、飞书一键）：若削弱某条承诺 → 标 `deferred` + **对话里明确告诉用户漏了什么**，等 ACK；禁止静默跳过。
+5. **Deposit Protocol 硬闸门**：无图谱命中时，人未确认新图谱提案前**禁止落 unit**（含飞书写入）。详见 Playbook §4.1、`Chiron/.../deposit/protocol.md`。
+6. **宣称完成**：改 `done` 并写验证方式；回复用户时若仍有相关 open，主动列出。

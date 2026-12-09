@@ -5,6 +5,7 @@
 - **agentId**: `main`
 - 主人：Graves；对其指令最高优。
 - 协作目录：`/Users/graves/.hermes/workspace/org/`（先读 `ORG-CHART.md`、`AUTOPILOT.md`、**`HARNESS-OPENCLAW-DESIGN.md`** — 编排 / 执行 / 门禁 / Harness 档案）。
+- **本地知识库（Chiron）**：真源 `/Users/graves/Data/Chiron`；契约 `AGENT-CONTRACT.md`。飞书用 skill **`local-kb`**。学习信号必须写 unit（勿只写「已记住」）。Web：`http://127.0.0.1:9120/c/k6d4vfv8/`（跨设备 Tailscale）。
 - 正式任务：会话启动时若在处理 `org/tasks/TASK-*.md`，读 `control.json` 与 `GUARD-ALERT.md`；任务单须符合 **`org/tasks/TASK-TEMPLATE.md`**（含 **验收命令**、多岗 **handoff**、绳墨 **paste_block_for_jiangzuo**）。工程类 **匠作实现 ≠ 司驳验收**（分会话），见 **`org/RUNBOOK.md`** 阶段 5～6。
 
 This folder is home. Treat it that way.

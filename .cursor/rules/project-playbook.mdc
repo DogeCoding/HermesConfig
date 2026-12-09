@@ -1,0 +1,9 @@
+---
+description: 每个新开项目必读的抽象经验（采集≠成稿、AI 可插拔、知识沉淀、UI 心智）
+alwaysApply: true
+---
+
+# Project playbook
+
+开工或新建仓库前读取：`/Users/graves/CursorWorkspace/docs/PROJECT-PLAYBOOK.md`  
+只把跨项目原则写入该文件；项目细节留在仓内 `docs/`；可复用知识进 Chiron。

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>人生知识库 · 时间线 × 图谱 预览</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --line:#2b3340; --fg:#e6e9ef; --dim:#8b95a5;
+  --body:#4ade80; --mind:#c084fc; --spirit:#f472b6; --vocation:#60a5fa; --milestone:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,"PingFang SC",sans-serif;padding:0 0 6rem}
+header{position:sticky;top:0;z-index:10;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:.9rem 1rem}
+header h1{font-size:1.05rem;font-weight:600}
+header h1 small{color:var(--dim);font-weight:400;margin-left:.5rem;font-size:.78rem}
+.filters{display:flex;gap:.45rem;margin-top:.7rem;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--dim);border-radius:999px;padding:.28rem .85rem;font-size:.8rem;cursor:pointer;transition:.15s;user-select:none}
+.chip.on{color:#fff}
+.chip[data-q=all].on{background:#3b82f6;border-color:#3b82f6}
+.chip[data-q=body].on{background:var(--body);border-color:var(--body);color:#052e16}
+.chip[data-q=mind].on{background:var(--mind);border-color:var(--mind);color:#2e1065}
+.chip[data-q=spirit].on{background:var(--spirit);border-color:var(--spirit);color:#500f28}
+.chip[data-q=vocation].on{background:var(--vocation);border-color:var(--vocation);color:#0b2547}
+.timeline{max-width:44rem;margin:2rem auto 0;padding:0 1rem;position:relative}
+.timeline::before{content:"";position:absolute;left:5.4rem;top:0;bottom:0;width:2px;background:var(--line)}
+.timeline.future::before{}
+.year{position:absolute;left:0;width:4.4rem;text-align:right;color:var(--dim);font-size:.82rem;padding-top:.15rem;font-variant-numeric:tabular-nums}
+.ev{position:relative;margin:0 0 1.1rem 6.6rem;background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:.7rem .9rem;cursor:pointer;transition:border-color .15s}
+.ev:hover{border-color:#4b5568}
+.ev::before{content:"";position:absolute;left:-1.55rem;top:1rem;width:.6rem;height:.6rem;border-radius:50%;background:var(--q,#8b95a5);box-shadow:0 0 0 3px var(--bg)}
+.ev .t{font-weight:600;font-size:.95rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.ev .s{color:var(--dim);font-size:.83rem;margin-top:.15rem}
+.ev .detail{display:none;margin-top:.6rem;padding-top:.6rem;border-top:1px dashed var(--line);font-size:.86rem;color:#c3cad6}
+.ev.open .detail{display:block}
+.tag{display:inline-block;font-size:.68rem;border-radius:.3rem;padding:.05rem .45rem;margin-left:.2rem;vertical-align:.1rem}
+.tag.body{background:rgba(74,222,128,.15);color:var(--body)}
+.tag.mind{background:rgba(192,132,252,.15);color:var(--mind)}
+.tag.spirit{background:rgba(244,114,182,.15);color:var(--spirit)}
+.tag.vocation{background:rgba(96,165,250,.15);color:var(--vocation)}
+.tag.era{background:rgba(251,191,36,.15);color:var(--milestone)}
+.lock{color:var(--milestone);font-size:.72rem;border:1px solid rgba(251,191,36,.4);border-radius:.3rem;padding:.05rem .4rem}
+.ev.era{border-style:dashed;background:transparent}
+.ev.era::before{background:var(--milestone)}
+.ev.baseline{border-color:var(--milestone)}
+.now-line{max-width:44rem;margin:1.6rem auto;padding:0 1rem;display:flex;align-items:center;gap:.8rem;color:var(--milestone);font-size:.8rem}
+.now-line::before,.now-line::after{content:"";flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--milestone) 0 6px,transparent 6px 12px)}
+.quad-jump{margin-top:.5rem;font-size:.75rem;color:var(--dim)}
+.quad-jump a{color:var(--vocation);text-decoration:none;margin-right:.7rem;cursor:pointer}
+footer{max-width:44rem;margin:2.5rem auto 0;padding:0 1rem;color:var(--dim);font-size:.75rem}
+.toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:#222b38;border:1px solid var(--line);padding:.55rem 1rem;border-radius:.6rem;font-size:.8rem;display:none;z-index:20}
+</style>
+</head>
+<body>
+<header>
+  <h1>人生知识库 · 编年时间线<small>原型预览 · 数据为真实骨架 v0</small></h1>
+  <div class="filters">
+    <div class="chip on" data-q="all">全部</div>
+    <div class="chip" data-q="body">身</div>
+    <div class="chip" data-q="mind">心</div>
+    <div class="chip" data-q="spirit">关系</div>
+    <div class="chip" data-q="vocation">职业</div>
+  </div>
+</header>
+
+<div class="timeline" id="tl"></div>
+
+<div class="now-line">现在 · 2026.11 · 31 岁</div>
+
+<div class="timeline" id="tl2"></div>
+
+<footer>
+预览说明：点卡片展开详情；顶部按象限过滤；「→ 图谱节点」演示从时间线跳四象限。<br/>
+🔒 = private 正文，正式版需密码弹窗解锁（方案 §6）。反向联动（图谱节点内嵌事件流）见方案 §2.1。
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const Q={body:"身",mind:"心",spirit:"关系",vocation:"职业"};
+const D=[
+ {y:"1995",q:"era",t:"出生 · 湖南城步苗族自治县",s:"阴历 8 月 1 日"},
+ {y:"~2001",q:"era",t:"红旗小学",s:"城步，成绩还好"},
+ {y:"2007-10",q:"spirit",t:"武冈展辉全托（奖学金）——「最开心的时候」",s:"初恋伍星伊 · 发小唐悦",
+  d:"小食堂认识；帮唐悦递信；暑假短信聊爆小灵通；阅卷凭字迹找她的语文卷；一天的关系：瑞士卷、小学部天台、签小拇指；毕业那天——「她在等你」。",
+  links:["life.spirit.love","life.spirit.friends"]},
+ {y:"2010-13",q:"vocation",t:"洞口一中尖子班 → 高考年级前十",s:"拿奖金，入读湖南大学"},
+ {y:"2013",q:"era",t:"湖南大学 · 智能科学与技术",s:"从小爱数码，坚定计算机方向"},
+ {y:"大一",q:"spirit",t:"恋爱（11.11 开始）· 打工",s:"麓山南路端盘子 10/h、家教 100/h",
+  d:"不会爱人、做事不靠谱给她困扰；送礼物送到没钱吃饭，她说「不愿意要这种礼物」。大二暑假分手。",
+  links:["life.spirit.love","life.vocation.money"]},
+ {y:"大二",q:"mind",t:"分手后沉迷游戏、挂科",s:"通宵、翘课，硬件课无兴趣",
+  d:"第一次重大逃避模式记录：情感受挫 → 沉没。",
+  links:["life.mind.patterns","life.mind.emotion"]},
+ {y:"大四-延毕",q:"vocation",t:"自学 iOS · 延期毕业 · 美图实习",s:"求职不顺→春招爱奇艺实习"},
+ {y:"~2017",q:"vocation",t:"爱奇艺（第一份正式工作）",s:"iOS 研发"},
+ {y:"2019-21",q:"vocation",t:"字节跳动：飞书→教育→TikTok",s:"教育嫡系、2-1 面试官、虚线带人；双减后被动转 TikTok，派系斗争，M-，不认可→大礼包",
+  links:["life.vocation.career","life.mind.patterns"]},
+ {y:"上海",q:"vocation",t:"财务重创 🔒",s:"前女友借款数十万（还 4w）· 合约亏损 · 网赌 · 卡被封 · 公积金冻结",
+  d:"private：债务约 130w 的起点。恋爱脑 + 金钱边界缺失 + 止痛药式行为三连。",
+  lock:1,links:["life.vocation.money","life.mind.patterns","life.spirit.love"]},
+ {y:"~2023",q:"vocation",t:"得物长沙 35k · 约一年被裁",s:"为新分公司快速上升的预期回长沙"},
+ {y:"~2024",q:"vocation",t:"Gate 交易所 35k · 16 个月",s:"基建/CICD/DevOps；限高令在身的入职（背调未查）"},
+ {y:"2024.7",q:"vocation",t:"限高令 🔒",s:"上海徐汇法院 · 前同事高少东 · 民间借贷 · 标的约 3w",lock:1,
+  d:"private：2024.7.4 执行立案，7.17 限高。公开司法记录起点。",
+  links:["life.vocation.career","life.vocation.money"]},
+ {y:"2026.4",q:"vocation",t:"Gate 被裁",s:"计划休息 3-4 个月"},
+ {y:"2026.10",q:"vocation",t:"Kcex offer 背调被拒",s:"HR 反馈「诉讼太多」；限高已提前报备",
+  d:"一条案子的多阶段公开记录（调确/执行/限高）被计成多条。→ 触发「诉讼记录观感」问题，非限高本身。",
+  links:["life.vocation.career","life.mind.emotion"]},
+];
+const NOW=[
+ {y:"2026.11",q:"milestone",t:"人生基线 2026-11 🔒",s:"baseline：四象限首张快照",baseline:1,
+  d:"身 4 分（79kg/脂肪肝/口腔/睡眠相位后移）· 心（迷茫「怎么就变成这样了」）· 关系（单身/家庭互爱难表达）· 职业（0 收入，存款撑到过年，负债 130w）。红线「6 个月无收入」已触发：第 7 个月。",
+  lock:1,links:["life.root"]},
+ {y:"2030",q:"era",t:"35 岁目标",s:"百万存款 · 还贷大部分 · 好身体 · 优秀认知三观 · 喜欢的女朋友",
+  d:"道路基线。纠偏系统的「北」。",future:1},
+];
+function render(list,el){
+  const tl=document.getElementById(el);
+  list.forEach(e=>{
+    const w=document.createElement("div");
+    w.className="evwrap";w.dataset.q=e.q;
+    const cls=["ev"];if(e.q==="era")cls.push("era");if(e.baseline)cls.push("baseline");
+    const qColor=e.q==="era"||e.q==="milestone"?"var(--milestone)":`var(--${e.q})`;
+    const tags=(e.q!=="era"&&e.q!=="milestone")?`<span class="tag ${e.q}">${Q[e.q]}</span>`:`<span class="tag era">${e.future?"目标":"阶段"}</span>`;
+    w.innerHTML=`<div class="year">${e.y}</div>
+      <div class="${cls.join(" ")}" style="--q:${qColor}">
+        <div class="t">${e.t}${tags}${e.lock?'<span class="lock">🔒 private</span>':''}</div>
+        <div class="s">${e.s}</div>
+        ${e.d?`<div class="detail">${e.d}${e.links?`<div class="quad-jump">→ 图谱节点：${e.links.map(l=>`<a data-l="${l}">${l}</a>`).join("")}</div>`:""}</div>`:""}
+      </div>`;
+    tl.appendChild(w);
+  });
+}
+render(D,"tl");render(NOW,"tl2");
+document.querySelectorAll(".ev").forEach(el=>el.addEventListener("click",ev=>{
+  if(ev.target.tagName==="A")return;el.classList.toggle("open");
+}));
+document.querySelectorAll(".chip").forEach(c=>c.addEventListener("click",()=>{
+  document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");
+  const q=c.dataset.q;
+  document.querySelectorAll(".evwrap").forEach(w=>{
+    w.style.display=(q==="all"||w.dataset.q===q)?"":"none";
+  });
+}));
+document.querySelectorAll(".quad-jump a").forEach(a=>a.addEventListener("click",ev=>{
+  ev.stopPropagation();
+  const t=document.getElementById("toast");
+  t.textContent=`正式版：跳到图谱节点 ${a.dataset.l}（节点页含该象限事件流）`;
+  t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2200);
+}));
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+version: 1
+updated: "2026-09-22"
+root: /Users/graves/.hermes/workspace/kb
+projects:
+  - id: interview-quiz
+    title: 面试题库 Interview Quiz
+    path: /Users/graves/CursorWorkspace/interview-quiz
+    tags: [ios, algorithm, cursor-sdk]
+    docs:
+      - path: /Users/graves/CursorWorkspace/interview-quiz/README.md
+        title: 项目说明
+  - id: llm-api-relay
+    title: 大模型 API 中转站
+    path: /Users/graves/CursorWorkspace/llm-api-relay
+    tags: [llm, relay, business]
+    docs:
+      - path: /Users/graves/CursorWorkspace/llm-api-relay/README.md
+        title: 仓库总览
+      - path: /Users/graves/CursorWorkspace/llm-api-relay/docs/对外方案-MVP.md
+        title: 对外方案 MVP
+      - path: /Users/graves/CursorWorkspace/llm-api-relay/docs/迭代路线图.md
+        title: 迭代路线图
+      - path: /Users/graves/CursorWorkspace/llm-api-relay/docs/对内-商业合规备忘.md
+        title: 对内合规备忘
+      - path: /Users/graves/CursorWorkspace/llm-api-relay/ops/上线检查清单.md
+        title: 上线检查清单
+  - id: VideoCut
+    title: VideoCut 视频剪辑
+    path: /Users/graves/CursorWorkspace/VideoCut
+    tags: [video, asr]
+    docs:
+      - path: /Users/graves/CursorWorkspace/VideoCut/keywords.txt
+        title: 关键词
+  - id: hermes-org
+    title: Hermes 组织规范
+    path: /Users/graves/.hermes/workspace/org
+    tags: [hermes, harness, org]
+    docs:
+      - path: /Users/graves/.hermes/workspace/org/README.md
+        title: org 总览
+      - path: /Users/graves/.hermes/workspace/org/ORG-CHART.md
+        title: 组织架构
+      - path: /Users/graves/.hermes/workspace/org/RUNBOOK.md
+        title: RUNBOOK
+      - path: /Users/graves/.hermes/workspace/org/HARNESS-OPENCLAW-DESIGN.md
+        title: Harness 四平面设计
+      - path: /Users/graves/.hermes/workspace/org/HERMES-MEMORY-CONTRACT.md
+        title: 记忆契约
+handbooks:
+  - role: 枢衡
+    profile: feishu-main
+    path: handbooks/shuheng.md
+  - role: 剧绎
+    profile: feishu-juyi
+    path: handbooks/juyi.md
+  - role: 镜语
+    profile: feishu-jingyu
+    path: handbooks/jingyu.md
+  - role: 匠作
+    profile: oc-jiangzuo
+    path: handbooks/jiangzuo.md
+  - role: 司驳
+    profile: oc-sibo
+    path: handbooks/sibo.md
+  - role: 计府
+    profile: oc-jifu
+    path: handbooks/jifu.md
+  - role: 绳墨
+    profile: oc-shengmo
+    path: handbooks/shengmo.md
+  - role: 丹青
+    profile: oc-danqing
+    path: handbooks/danqing.md

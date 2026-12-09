@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>日新布局 · 方案 A/B/C 预览</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #12141a;
+    --panel: #1a1d24;
+    --line: #2a2e38;
+    --ink: #e8e6e0;
+    --dim: #9a968c;
+    --faint: #6e6a62;
+    --accent: #c8432b;
+    --sidebar: #161820;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "DM Sans", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  header.page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1.4rem 1.25rem 0.5rem;
+  }
+  header.page h1 {
+    font-family: "Noto Serif SC", serif;
+    font-size: 1.35rem;
+    font-weight: 600;
+    margin: 0 0 0.35rem;
+  }
+  header.page p {
+    margin: 0;
+    color: var(--dim);
+    font-size: 0.88rem;
+    line-height: 1.5;
+    max-width: 42rem;
+  }
+  .tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    max-width: 1200px;
+    margin: 0.9rem auto 0;
+    padding: 0 1.25rem;
+  }
+  .tabs button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--dim);
+    border-radius: 999px;
+    padding: 0.4rem 0.95rem;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .tabs button.on {
+    border-color: var(--accent);
+    color: #f0c4b8;
+    background: rgba(200,67,43,.12);
+  }
+  .stage-wrap {
+    max-width: 1200px;
+    margin: 0.9rem auto 2rem;
+    padding: 0 1.25rem;
+  }
+  .caption {
+    font-size: 0.8rem;
+    color: var(--faint);
+    margin: 0 0 0.65rem;
+    line-height: 1.45;
+  }
+  .caption strong { color: var(--dim); font-weight: 600; }
+
+  /* 模拟浏览器壳 */
+  .frame {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0e1014;
+    box-shadow: 0 16px 40px rgba(0,0,0,.4);
+  }
+  .chrome {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    background: #181b22;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.72rem;
+    color: var(--faint);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #3a3f4a; }
+  .viewport {
+    height: 520px;
+    overflow: auto;
+    scroll-behavior: smooth;
+  }
+
+  /* 模拟 Chiron 壳 */
+  .shell {
+    display: grid;
+    grid-template-columns: 168px 1fr;
+    min-height: 720px;
+  }
+  .sb {
+    background: var(--sidebar);
+    border-right: 1px solid var(--line);
+    padding: 0.85rem 0.7rem;
+    font-size: 0.72rem;
+  }
+  .sb .logo {
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.95rem;
+    margin-bottom: 0.85rem;
+  }
+  .sb .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    color: var(--faint);
+  }
+  .sb .nav b {
+    color: var(--ink);
+    border: 1px solid rgba(200,67,43,.45);
+    border-radius: 8px;
+    padding: 0.35rem 0.45rem;
+    display: block;
+  }
+  .main {
+    padding: 0.85rem 1rem 2rem;
+  }
+  .crumb { font-size: 0.7rem; color: var(--faint); margin-bottom: 0.55rem; }
+  .hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.55rem;
+  }
+  .hero h2 {
+    margin: 0;
+    font-family: "Noto Serif SC", serif;
+    font-size: 1.35rem;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0.65rem;
+  }
+  .stats div { text-align: center; padding: 0.45rem 0.2rem; }
+  .stats strong { display: block; font-size: 1.05rem; }
+  .stats span { font-size: 0.62rem; color: var(--faint); }
+
+  .track {
+    border-top: 1px solid var(--line);
+    padding: 0.45rem 0;
+  }
+  .track h3 { margin: 0 0 0.35rem; font-size: 0.78rem; color: var(--dim); font-weight: 600; }
+  .todo {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    padding: 0.4rem 0;
+    font-size: 0.82rem;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+  }
+  .todo i {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 1.5px solid var(--dim); flex: 0 0 auto; margin-top: 2px;
+  }
+
+  .right-panel {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0.65rem 0.7rem;
+    background: var(--panel);
+    font-size: 0.78rem;
+  }
+  .right-panel h4 {
+    margin: 0 0 0.45rem;
+    font-family: "Noto Serif SC", serif;
+    font-size: 0.95rem;
+  }
+  .fake-row {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.28rem 0;
+    color: var(--dim);
+  }
+  .pill {
+    display: inline-block;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.12rem 0.45rem;
+    font-size: 0.68rem;
+    color: var(--dim);
+  }
+  .note {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 72px;
+    margin: 0.4rem 0;
+    padding: 0.45rem;
+    color: var(--faint);
+    font-size: 0.75rem;
+  }
+  .acc {
+    border-top: 1px solid var(--line);
+    padding: 0.4rem 0;
+    color: var(--dim);
+  }
+  .seal {
+    width: 48px; height: 48px;
+    margin: 0.75rem auto 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #f7e8e2;
+    display: grid;
+    place-items: center;
+    font-family: "Noto Serif SC", serif;
+    transform: rotate(-8deg);
+    font-size: 0.9rem;
+  }
+  .void-hint {
+    border: 1px dashed rgba(200,67,43,.35);
+    border-radius: 10px;
+    padding: 1.2rem 0.8rem;
+    text-align: center;
+    color: rgba(240,196,184,.75);
+    font-size: 0.78rem;
+    background: rgba(200,67,43,.06);
+  }
+  .pad {
+    height: 180px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: var(--faint);
+    font-size: 0.75rem;
+    text-align: center;
+    padding: 0.75rem;
+  }
+  .pad strong { display: block; color: var(--dim); margin-bottom: 0.25rem; }
+
+  /* A 单栏 */
+  .a-grid { display: flex; flex-direction: column; gap: 0.75rem; max-width: 36rem; }
+  /* B 双栏无 sticky */
+  .b-grid {
+    display: grid;
+    grid-template-columns: 1fr 15rem;
+    gap: 1rem;
+    align-items: start;
+  }
+  /* C 双栏 + sticky + 左垫 */
+  .c-grid {
+    display: grid;
+    grid-template-columns: 1fr 15rem;
+    gap: 1rem;
+    align-items: start;
+  }
+  .c-sticky {
+    position: sticky;
+    top: 0.75rem;
+  }
+
+  .scroll-cue {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    justify-content: center;
+    padding: 0.35rem;
+    background: linear-gradient(transparent, rgba(14,16,20,.92));
+    font-size: 0.72rem;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .pick-bar {
+    max-width: 1200px;
+    margin: 0 auto 2.5rem;
+    padding: 0 1.25rem;
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pick-bar span { font-size: 0.8rem; color: var(--faint); margin-right: 0.35rem; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>日新大屏布局 · 三方案预览</h1>
+  <p>模拟「滑到底」时的观感。每个方案请在预览框内<strong>向下滚动</strong>，对比左侧是否留白。选好后在对话里回复 A / B / C。</p>
+</header>
+
+<div class="tabs" id="tabs">
+  <button type="button" class="on" data-tab="a">A · 单栏到底</button>
+  <button type="button" data-tab="b">B · 双栏、取消 sticky</button>
+  <button type="button" data-tab="c">C · 双栏 sticky + 左垫</button>
+</div>
+
+<div class="stage-wrap">
+  <p class="caption" id="caption"><strong>A</strong> — 任务 → 餐食 → 结算 → 印章，一条流；滚到底不会半边空。</p>
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp; 日新 · 布局预览（请向下滚）</div>
+    <div class="viewport" id="vp">
+      <!-- panels injected -->
+    </div>
+  </div>
+</div>
+
+<div class="pick-bar">
+  <span>选型：</span>
+  <button type="button" class="tabs" style="border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:0.4rem 0.9rem;font-size:0.82rem" disabled>在对话回复「选 A / B / C」</button>
+</div>
+
+<script>
+  const captions = {
+    a: "<strong>A · 单栏到底（推荐）</strong> — 宽屏也上下排；滚到底内容自然结束，无左侧黑洞。",
+    b: "<strong>B · 双栏、取消 sticky</strong> — 仍左右对照，但右栏跟着滚；到底两边一起结束。",
+    c: "<strong>C · 双栏 sticky + 左垫</strong> — 右栏钉住；滚过任务后左侧出现进度/回顶垫块，避免纯空。",
+  };
+
+  function todos() {
+    return `
+      <div class="track"><h3>行政</h3>
+        <div class="todo"><i></i><span>挂失 + 补办身份证</span></div>
+        <div class="todo"><i></i><span>微信律师：确认约谈时间</span></div>
+      </div>
+      <div class="track"><h3>身体</h3>
+        <div class="todo"><i></i><span>起床锚点 12:00</span></div>
+      </div>`;
+  }
+
+  function rightPanel(long = true) {
+    return `<div class="right-panel">
+      <h4>晚间结算</h4>
+      <div class="fake-row">心情 · 🙂 🙂 🙂</div>
+      <div class="fake-row">饮食 · <span class="pill">按计划</span></div>
+      <div class="note">一句话日记区域（可写长）…</div>
+      <div class="acc">▾ 更多记录</div>
+      <div class="acc">▾ 娱乐 · 剧/游戏</div>
+      <div class="acc">▾ 牌局</div>
+      <div class="acc">▾ 图片/视频</div>
+      <div class="acc">▾ 今日指标</div>
+      ${long ? `<div class="fake-row">投递 2 · 看剧 60′ · 运动 40′</div>
+      <div class="fake-row">学习 0 · 口语 0 · 游戏 0</div>
+      <div style="height:120px"></div>` : ""}
+      <div class="seal">日新</div>
+    </div>`;
+  }
+
+  function shell(inner) {
+    return `<div class="shell">
+      <aside class="sb">
+        <div class="logo">Chiron</div>
+        <div class="nav">
+          <span>知识图谱</span><span>项目</span><span>技术栈</span>
+          <b>今日 · 日新</b><span>周历</span>
+        </div>
+      </aside>
+      <div class="main">
+        <div class="crumb">编年 / 日新 · 今日</div>
+        <div class="hero"><h2>日新</h2><span style="font-size:0.72rem;color:var(--faint)">11月3日 · 分享</span></div>
+        <div class="stats">
+          <div><strong>0</strong><span>连续</span></div>
+          <div><strong>46天</strong><span>跑道</span></div>
+          <div><strong>0%</strong><span>本周</span></div>
+        </div>
+        ${inner}
+      </div>
+    </div>`;
+  }
+
+  const panels = {
+    a: shell(`
+      <div class="a-grid">
+        ${todos()}
+        <div class="right-panel" style="border-style:dashed"><h4>🍽 今日餐</h4><div class="fake-row">点菜名 → 做法 / 教学</div></div>
+        ${rightPanel(true)}
+      </div>
+    `),
+    b: shell(`
+      <div class="b-grid">
+        <div>
+          ${todos()}
+          <div style="height:40px"></div>
+          <div class="pad">左栏任务结束<br/>右栏同时滚完 · 无悬空</div>
+        </div>
+        <div>${rightPanel(true)}</div>
+      </div>
+    `),
+    c: shell(`
+      <div class="c-grid">
+        <div>
+          ${todos()}
+          <div style="height:28px"></div>
+          <div class="pad">
+            <strong>左垫 · 今日摘要</strong>
+            完成 0/3 · 心情 🙂<br/>
+            <span class="pill">回到任务 ↑</span>
+            <div style="margin-top:0.6rem;color:rgba(240,196,184,.7);font-size:0.72rem">滚过任务后出现，避免纯黑空白</div>
+          </div>
+          <div style="height:100px"></div>
+        </div>
+        <div class="c-sticky">${rightPanel(true)}</div>
+      </div>
+    `),
+  };
+
+  const vp = document.getElementById("vp");
+  const cap = document.getElementById("caption");
+  function show(tab) {
+    vp.innerHTML = panels[tab] + `<div class="scroll-cue">↓ 向下滚动看「到底」观感</div>`;
+    cap.innerHTML = captions[tab];
+    document.querySelectorAll("#tabs button").forEach((b) => {
+      b.classList.toggle("on", b.getAttribute("data-tab") === tab);
+    });
+    vp.scrollTop = 0;
+  }
+  document.querySelectorAll("#tabs button").forEach((b) => {
+    b.addEventListener("click", () => show(b.getAttribute("data-tab")));
+  });
+  show("a");
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@ platforms:
           policy: open
           require_mention: true
 model:
-  default: glm-5.1
+  default: glm-5.3
   provider: custom:volc-coding
   context_length: 256000
 terminal:

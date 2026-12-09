@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "skills": {
+    "FFmpeg Video Editor": {
+      "source": "./workspace/main/skills/ffmpeg-video-editor",
+      "sourceType": "local",
+      "computedHash": "6fa0c8de3142e640c0666a7c1e9731dd8ecc9052c35f185cffbcdb50a9195fd4"
+    },
+    "Self-Improving + Proactive Agent": {
+      "source": "./workspace/main/skills/self-improving",
+      "sourceType": "local",
+      "computedHash": "1a1a7c0158f695ec1951d0f6c7c549c834982b2742c7c730b2db23a497a4b69e"
+    },
+    "code-review": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "computedHash": "57cfd4ceb011f05e58a1a4f4cad3b2e03419d371f8990f4bcb32ff0d435a039f"
+    },
+    "deep-agents-core": {
+      "source": "langchain-ai/langchain-skills",
+      "sourceType": "github",
+      "skillPath": "config/skills/deep-agents-core/SKILL.md",
+      "computedHash": "78899a8217572be9156b0c03f280fea7c250ce29e89a87fc18499766ec67159c"
+    },
+    "deep-agents-memory": {
+      "source": "langchain-ai/langchain-skills",
+      "sourceType": "github",
+      "skillPath": "config/skills/deep-agents-memory/SKILL.md",
+      "computedHash": "54e4fd1e876f5e13bee1b52812a84befe00e8336c19d32766557fcb84c5ecf49"
+    },
+    "diagnosing-bugs": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "computedHash": "ede7254edbd22fcab97a0941511f7d440d8f9a249348fea97c50987ad5501674"
+    },
+    "ecosystem-primer": {
+      "source": "langchain-ai/langchain-skills",
+      "sourceType": "github",
+      "skillPath": "config/skills/ecosystem-primer/SKILL.md",
+      "computedHash": "cdcbe9115ec444518fc963fa1a5425aacad984f2b03c5e56980e4f9ad3888bc1"
+    },
+    "fastify-best-practices": {
+      "source": "mcollina/skills",
+      "sourceType": "github",
+      "skillPath": "skills/fastify/SKILL.md",
+      "computedHash": "cd479b552b22493a73eabcef8804f956847c8d3d9d0aaf051ccb01d22dc3247e"
+    },
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "computedHash": "913b9d37d0d54047dd65222bb8c67b2bf04e3cb87dcad1729068d7a8b2c8c396"
+    },
+    "github": {
+      "source": "./workspace/main/skills/github",
+      "sourceType": "local",
+      "computedHash": "ca99a2a6d9114813b3f7d3ab49fe39748869cc1a7a65fb7869ace5685381bb34"
+    },
+    "gog": {
+      "source": "./workspace/main/skills/gog",
+      "sourceType": "local",
+      "computedHash": "99716f5a132cdf8f609f2c190f8d64c38d21b87cff7fa8d04ad34c805609611d"
+    },
+    "handoff": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/productivity/handoff/SKILL.md",
+      "computedHash": "8ebcf017c0a59681f3c2f1ebf90e32f481954a068181a75151c44aa2c55de4b4"
+    },
+    "humanizer-zh": {
+      "source": "./workspace/main/skills/humanizer-zh",
+      "sourceType": "local",
+      "computedHash": "d2e7f42ced9f57f3d25cd8e1d46a0592825a2aaab0153333318cdd38566f39ac"
+    },
+    "last30days": {
+      "source": "./workspace/main/skills/last30days-official",
+      "sourceType": "local",
+      "computedHash": "5e779a5189ec19c451972c99a7fcc509c87c6a9d595aa82f83ddd1cc093a9042"
+    },
+    "mcp-builder": {
+      "source": "anthropics/skills",
+      "sourceType": "github",
+      "skillPath": "skills/mcp-builder/SKILL.md",
+      "computedHash": "826e46adf81e1372282e205c34e1a2ee876e72148007726e4a2512599d2fef7b"
+    },
+    "skill-vetter": {
+      "source": "./workspace/main/skills/skill-vetter",
+      "sourceType": "local",
+      "computedHash": "62fb3b0a8b468d4022041219ad7b8700fec25c7a5876c12a5d5c14529ce21e99"
+    },
+    "summarize": {
+      "source": "./workspace/main/skills/summarize",
+      "sourceType": "local",
+      "computedHash": "4a99d717571e3acf89be76fb8150f671426a897d2d0ff7b305b01cf0326c322c"
+    },
+    "swiftui-expert-skill": {
+      "source": "avdlee/swiftui-agent-skill",
+      "sourceType": "github",
+      "skillPath": "skills/swiftui-expert-skill/SKILL.md",
+      "computedHash": "5388cd2368b525d2906798ac313c70415e971da35670e571e98baf8a7140505f"
+    },
+    "tlc-spec-driven": {
+      "source": "tech-leads-club/agent-skills",
+      "sourceType": "github",
+      "skillPath": "packages/skills-catalog/skills/(development)/tlc-spec-driven/SKILL.md",
+      "computedHash": "c30b951ed28fca9cb2901ef940a7b7647450b658fcfe00d5943103c377c5a473"
+    },
+    "triage": {
+      "source": "mattpocock/skills",
+      "sourceType": "github",
+      "skillPath": "skills/engineering/triage/SKILL.md",
+      "computedHash": "a683e69163e23630f39c05a50fb9d83a3795a6a6fbd317357669e082cd43a158"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "3219a1944e404ffc14d1d9d6aef6dd2e3855b81387ee0a044ccbfe14d34c2357"
+    },
+    "vercel-react-native-skills": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-skills/SKILL.md",
+      "computedHash": "2e9088a7333666d8c2833b8ff58bd51b955501c42b4c7244f72b4cbf22dafcc4"
+    },
+    "web-design-guidelines": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "computedHash": "a6a44d5498f7e8f68289902f3dedfc6f38ae0cee1e96527c80724cf27f727c2a"
+    }
+  }
+}

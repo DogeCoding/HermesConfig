@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>日新分享卡 · 三套方案预览（iPhone 17 Pro Max）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=ZCOOL+XiaoWei&family=DM+Sans:opsz,wght@9..40,500;9..40,600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --phone-w: 440px;
+    --phone-h: 956px;
+    --scale: 0.42; /* 桌面并排预览缩放 */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "DM Sans", system-ui, sans-serif;
+    background: #12141a;
+    color: #e8e6e0;
+    min-height: 100vh;
+  }
+  header {
+    padding: 1.5rem 1.5rem 0.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  header h1 {
+    font-family: "Noto Serif SC", serif;
+    font-weight: 600;
+    font-size: 1.45rem;
+    margin: 0 0 0.35rem;
+  }
+  header p {
+    margin: 0;
+    color: #9a968c;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    max-width: 52rem;
+  }
+  .meta {
+    margin-top: 0.65rem;
+    font-size: 0.75rem;
+    color: #6e6a62;
+  }
+  .gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.75rem;
+    justify-content: center;
+    padding: 1.25rem 1rem 3rem;
+  }
+  .scheme {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .scheme-label {
+    text-align: center;
+    max-width: calc(var(--phone-w) * var(--scale));
+  }
+  .scheme-label strong {
+    display: block;
+    font-family: "Noto Serif SC", serif;
+    font-size: 1.05rem;
+    margin-bottom: 0.2rem;
+  }
+  .scheme-label span {
+    font-size: 0.72rem;
+    color: #8a8680;
+    line-height: 1.4;
+  }
+  .pick {
+    margin-top: 0.35rem;
+    border: 1px solid #3a3834;
+    background: #1c1e26;
+    color: #e8e6e0;
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.75rem;
+    cursor: default;
+  }
+  .pick.hot { border-color: #c8432b; color: #f0c4b8; }
+
+  /* 手机框：按逻辑点缩放预览；真实导出 1320×2868 */
+  .phone-shell {
+    width: calc(var(--phone-w) * var(--scale));
+    height: calc(var(--phone-h) * var(--scale));
+    border-radius: calc(62px * var(--scale));
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+    position: relative;
+  }
+  .phone-inner {
+    width: var(--phone-w);
+    height: var(--phone-h);
+    transform: scale(var(--scale));
+    transform-origin: top left;
+    position: relative;
+  }
+  /* 安全区示意（可选细线，默认关） */
+  .safe-guide {
+    display: none;
+    position: absolute;
+    inset: 62px 0 34px 0;
+    border: 1px dashed rgba(255,255,255,.15);
+    pointer-events: none;
+    z-index: 20;
+  }
+  body.show-guides .safe-guide { display: block; }
+
+  .card {
+    width: 100%;
+    height: 100%;
+    padding: 72px 36px 48px;
+    position: relative;
+    overflow: hidden;
+  }
+  .brand {
+    font-size: 13px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    opacity: 0.55;
+  }
+  .date-line {
+    margin-top: 10px;
+    font-size: 15px;
+    opacity: 0.7;
+  }
+  .mood-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 28px;
+  }
+  .mood-face { font-size: 36px; line-height: 1; }
+  .mood-txt { font-size: 18px; font-weight: 600; }
+  .mood-sub { font-size: 13px; opacity: 0.55; margin-top: 2px; }
+  .quote {
+    margin-top: 36px;
+    font-size: 28px;
+    line-height: 1.45;
+    font-weight: 600;
+  }
+  .quote em {
+    font-style: normal;
+    opacity: 0.35;
+    font-size: 22px;
+    margin-right: 4px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 36px;
+  }
+  .stat {
+    text-align: center;
+    padding: 14px 6px;
+  }
+  .stat b {
+    display: block;
+    font-size: 26px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .stat span {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    opacity: 0.5;
+  }
+  .section-title {
+    margin-top: 40px;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    opacity: 0.45;
+  }
+  .todos {
+    margin-top: 14px;
+    list-style: none;
+    padding: 0;
+  }
+  .todos li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 0;
+    font-size: 16px;
+    line-height: 1.35;
+    border-bottom: 1px solid rgba(128,128,128,.18);
+  }
+  .todos li:last-child { border-bottom: 0; }
+  .check {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    opacity: 0.45;
+    position: relative;
+  }
+  .check.on::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.85;
+  }
+  .leisure {
+    margin-top: 28px;
+    font-size: 14px;
+    line-height: 1.55;
+    opacity: 0.75;
+  }
+  .leisure strong { opacity: 1; font-weight: 600; }
+  .footer {
+    position: absolute;
+    left: 36px;
+    right: 36px;
+    bottom: 44px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .streak { font-size: 13px; opacity: 0.5; }
+  .seal {
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-family: "ZCOOL XiaoWei", "Noto Serif SC", serif;
+    font-size: 28px;
+    letter-spacing: 0.12em;
+    transform: rotate(-8deg);
+    user-select: none;
+  }
+
+  /* ========== A 朱砂日新 ========== */
+  .a {
+    background:
+      radial-gradient(120% 80% at 80% -10%, rgba(200,67,43,.22), transparent 55%),
+      linear-gradient(165deg, #1a1714 0%, #0e0d0c 55%, #14110f 100%);
+    color: #f2ebe3;
+    font-family: "Noto Serif SC", serif;
+  }
+  .a .brand { color: #c8432b; opacity: 0.9; letter-spacing: 0.35em; }
+  .a .quote { font-size: 30px; }
+  .a .stat {
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(242,235,227,.08);
+    border-radius: 12px;
+  }
+  .a .seal {
+    background: #c8432b;
+    color: #f7e8e2;
+    box-shadow: 0 8px 24px rgba(200,67,43,.35);
+    border: 2px solid #a83622;
+  }
+  .a .deco {
+    position: absolute;
+    right: -40px;
+    top: 120px;
+    width: 220px;
+    height: 220px;
+    border: 1px solid rgba(200,67,43,.15);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  /* ========== B 白纸手帖（朋友圈友好浅底） ========== */
+  .b {
+    background:
+      linear-gradient(180deg, #f7f4ef 0%, #efeae2 100%);
+    color: #1c1916;
+    font-family: "Instrument Serif", "Noto Serif SC", serif;
+  }
+  .b .brand {
+    font-family: "DM Sans", sans-serif;
+    color: #8b4518;
+    opacity: 0.7;
+  }
+  .b .date-line { font-family: "DM Sans", sans-serif; }
+  .b .quote {
+    font-size: 32px;
+    font-style: italic;
+    border-left: 3px solid #c8432b;
+    padding-left: 16px;
+  }
+  .b .stats { gap: 0; border-top: 1px solid #d9d2c7; border-bottom: 1px solid #d9d2c7; }
+  .b .stat { border-radius: 0; }
+  .b .stat + .stat { border-left: 1px solid #d9d2c7; }
+  .b .section-title { font-family: "DM Sans", sans-serif; }
+  .b .todos li { font-family: "DM Sans", sans-serif; font-size: 15px; border-color: #e0d9ce; }
+  .b .leisure { font-family: "DM Sans", sans-serif; }
+  .b .seal {
+    background: transparent;
+    color: #c8432b;
+    border: 3px solid #c8432b;
+    border-radius: 6px;
+    box-shadow: 2px 2px 0 rgba(200,67,43,.25);
+  }
+  .b .paper-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  /* ========== C 青墨清单 ========== */
+  .c {
+    background:
+      radial-gradient(90% 60% at 10% 0%, rgba(45,140,130,.25), transparent 50%),
+      linear-gradient(180deg, #0b1a1c 0%, #071213 100%);
+    color: #e6f2f0;
+    font-family: "DM Sans", sans-serif;
+  }
+  .c .brand {
+    color: #5ec4b8;
+    opacity: 0.85;
+    font-weight: 600;
+  }
+  .c .quote {
+    font-family: "Noto Serif SC", serif;
+    font-size: 26px;
+    background: rgba(94,196,184,.08);
+    border: 1px solid rgba(94,196,184,.22);
+    border-radius: 16px;
+    padding: 18px 16px;
+  }
+  .c .stat {
+    background: rgba(255,255,255,.03);
+    border-radius: 14px;
+    border: 1px solid rgba(94,196,184,.15);
+  }
+  .c .stat b { color: #7ee0d4; }
+  .c .check.on { border-color: #5ec4b8; color: #5ec4b8; }
+  .c .seal {
+    background: #143d3a;
+    color: #7ee0d4;
+    border: 1px solid #5ec4b8;
+    border-radius: 50%;
+    font-size: 22px;
+    letter-spacing: 0.05em;
+    transform: none;
+  }
+  .c .bar {
+    height: 4px;
+    margin-top: 32px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.08);
+    overflow: hidden;
+  }
+  .c .bar > i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #2a8f84, #7ee0d4);
+  }
+
+  .toolbar {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1.5rem 0.5rem;
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .toolbar button {
+    border: 1px solid #3a3834;
+    background: #1c1e26;
+    color: #cfcabe;
+    border-radius: 8px;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .toolbar button:hover { border-color: #c8432b; }
+  .note {
+    max-width: 1200px;
+    margin: 0 auto 2rem;
+    padding: 0 1.5rem;
+    font-size: 0.8rem;
+    color: #7a766e;
+    line-height: 1.55;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>日新分享卡 · 三套方案</h1>
+  <p>目标机：iPhone 17 Pro Max · 导出 <strong>1320×2868</strong>（逻辑预览 440×956 @3x）。默认朋友圈向：浅/深都可读、一句话是视觉中心、任务最多 4 条、娱乐一行带过。选一套回复「选 A / B / C」即可开工。</p>
+  <p class="meta">示例日：2026-11-03 · 心情不错 · 全完成落印 · 看剧《漫长的季节》· 玩了黑神话 40 分钟</p>
+</header>
+
+<div class="toolbar">
+  <button type="button" id="tog-guides">显示/隐藏安全区</button>
+  <span style="font-size:0.72rem;color:#6e6a62">上 62 / 下 34 pt 为岛与横条留白（实现时遵守）</span>
+</div>
+
+<div class="gallery">
+
+  <!-- A -->
+  <div class="scheme">
+    <div class="phone-shell">
+      <div class="phone-inner">
+        <div class="safe-guide"></div>
+        <div class="card a">
+          <div class="deco"></div>
+          <div class="brand">RIXIN · 日新</div>
+          <div class="date-line">2026.11.03 · 周二</div>
+          <div class="mood-row">
+            <div class="mood-face">🙂</div>
+            <div>
+              <div class="mood-txt">不错的一天</div>
+              <div class="mood-sub">12:00 起 · 连续第 1 天</div>
+            </div>
+          </div>
+          <div class="quote"><em>「</em>补办身份证路上，终于把起床锚点钉住了。</div>
+          <div class="stats">
+            <div class="stat"><b>3/3</b><span>清单</span></div>
+            <div class="stat"><b>2</b><span>投递</span></div>
+            <div class="stat"><b>40′</b><span>运动</span></div>
+          </div>
+          <div class="section-title">今日做成</div>
+          <ul class="todos">
+            <li><span class="check on"></span><span>起床锚点 12:00</span></li>
+            <li><span class="check on"></span><span>挂失补办身份证</span></li>
+            <li><span class="check on"></span><span>约律师时间确认</span></li>
+          </ul>
+          <div class="leisure"><strong>娱乐</strong> · 剧《漫长的季节》 · 黑神话 40 分钟</div>
+          <div class="footer">
+            <div class="streak">落印日 · 不晒私密</div>
+            <div class="seal">日新</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scheme-label">
+      <strong>A · 朱砂日新</strong>
+      <span>延续现有日新朱砂印；暗底朋友圈里对比强；偏「仪式感 / 自律」人设。</span>
+      <div class="pick hot">推荐（与产品一致）</div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="scheme">
+    <div class="phone-shell">
+      <div class="phone-inner">
+        <div class="safe-guide"></div>
+        <div class="card b">
+          <div class="paper-grain"></div>
+          <div class="brand">日新 · 手帖</div>
+          <div class="date-line">2026 年 11 月 3 日 星期二</div>
+          <div class="mood-row">
+            <div class="mood-face">🙂</div>
+            <div>
+              <div class="mood-txt">不错</div>
+              <div class="mood-sub">起床 12:00</div>
+            </div>
+          </div>
+          <div class="quote">补办身份证路上，终于把起床锚点钉住了。</div>
+          <div class="stats">
+            <div class="stat"><b>3/3</b><span>做成</span></div>
+            <div class="stat"><b>2</b><span>投递</span></div>
+            <div class="stat"><b>40′</b><span>运动</span></div>
+          </div>
+          <div class="section-title">CHECKLIST</div>
+          <ul class="todos">
+            <li><span class="check on"></span><span>起床锚点 12:00</span></li>
+            <li><span class="check on"></span><span>挂失补办身份证</span></li>
+            <li><span class="check on"></span><span>约律师时间确认</span></li>
+          </ul>
+          <div class="leisure"><strong>今晚</strong> · 《漫长的季节》 · 黑神话 40′</div>
+          <div class="footer">
+            <div class="streak">连续 1 天</div>
+            <div class="seal">日新</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scheme-label">
+      <strong>B · 白纸手帖</strong>
+      <span>浅底最贴朋友圈信息流；像日记摘抄；晒的时候更「生活感」少「打卡感」。</span>
+      <div class="pick">朋友圈友好</div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="scheme">
+    <div class="phone-shell">
+      <div class="phone-inner">
+        <div class="safe-guide"></div>
+        <div class="card c">
+          <div class="brand">RIXIN TODAY</div>
+          <div class="date-line">NOV 3 · TUE</div>
+          <div class="mood-row">
+            <div class="mood-face">🙂</div>
+            <div>
+              <div class="mood-txt">Mood 4/5</div>
+              <div class="mood-sub">Wake 12:00 · Streak 1</div>
+            </div>
+          </div>
+          <div class="quote">补办身份证路上，终于把起床锚点钉住了。</div>
+          <div class="bar"><i></i></div>
+          <div class="stats">
+            <div class="stat"><b>100%</b><span>DONE</span></div>
+            <div class="stat"><b>2</b><span>APPLY</span></div>
+            <div class="stat"><b>40</b><span>MOVE</span></div>
+          </div>
+          <div class="section-title">DONE LIST</div>
+          <ul class="todos">
+            <li><span class="check on"></span><span>起床锚点 12:00</span></li>
+            <li><span class="check on"></span><span>挂失补办身份证</span></li>
+            <li><span class="check on"></span><span>约律师时间确认</span></li>
+          </ul>
+          <div class="leisure"><strong>Play</strong> · 漫长的季节 · 黑神话 40m</div>
+          <div class="footer">
+            <div class="streak">sealed</div>
+            <div class="seal">日新</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scheme-label">
+      <strong>C · 青墨清单</strong>
+      <span>完成率条 + 清单感；偏效率/产品范；中英混排，适合「进度晒」。</span>
+      <div class="pick">偏成就感</div>
+    </div>
+  </div>
+
+</div>
+
+<p class="note">
+  实现约定：一句话过长截断约 48 字；任务最多 4 条；娱乐只一行（剧名/游戏名），长评不进分享卡；金额与债务永不进卡。
+  手机端用 Web Share 直接进系统分享表。game-catalog 提案已写在 <code>taxonomy/graphs/_proposals/2026-11-03-game-catalog.yaml</code>，视觉选定后一并升格。
+</p>
+
+<script>
+  document.getElementById("tog-guides").onclick = () => {
+    document.body.classList.toggle("show-guides");
+  };
+</script>
+</body>
+</html>

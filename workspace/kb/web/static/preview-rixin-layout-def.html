@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>日新布局 · 市面参考方案 D/E/F</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:#12141a; --panel:#1a1d24; --line:#2a2e38; --ink:#e8e6e0;
+    --dim:#9a968c; --faint:#6e6a62; --accent:#c8432b; --sidebar:#161820;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"DM Sans","PingFang SC",sans-serif;background:var(--bg);color:var(--ink)}
+  header.page{max-width:1100px;margin:0 auto;padding:1.35rem 1.2rem .4rem}
+  header.page h1{font-family:"Noto Serif SC",serif;font-size:1.3rem;margin:0 0 .35rem;font-weight:600}
+  header.page p{margin:0;color:var(--dim);font-size:.86rem;line-height:1.55;max-width:46rem}
+  .refs{margin:.55rem 0 0;font-size:.75rem;color:var(--faint);line-height:1.45}
+  .refs code{color:var(--dim)}
+  .tabs{display:flex;gap:.45rem;flex-wrap:wrap;max-width:1100px;margin:.85rem auto 0;padding:0 1.2rem}
+  .tabs button{border:1px solid var(--line);background:var(--panel);color:var(--dim);border-radius:999px;padding:.38rem .9rem;font-size:.8rem;cursor:pointer}
+  .tabs button.on{border-color:var(--accent);color:#f0c4b8;background:rgba(200,67,43,.12)}
+  .stage{max-width:1100px;margin:.85rem auto 1.5rem;padding:0 1.2rem}
+  .caption{font-size:.8rem;color:var(--faint);margin:0 0 .55rem;line-height:1.5}
+  .caption strong{color:var(--dim)}
+  .frame{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0e1014;box-shadow:0 16px 40px rgba(0,0,0,.4)}
+  .chrome{display:flex;align-items:center;gap:.35rem;padding:.5rem .7rem;background:#181b22;border-bottom:1px solid var(--line);font-size:.7rem;color:var(--faint)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#3a3f4a}
+  .viewport{height:540px;overflow:auto;position:relative}
+  .shell{display:grid;grid-template-columns:158px 1fr;min-height:780px}
+  .sb{background:var(--sidebar);border-right:1px solid var(--line);padding:.8rem .65rem;font-size:.7rem}
+  .sb .logo{font-family:"Noto Serif SC",serif;font-size:.92rem;margin-bottom:.75rem}
+  .sb .nav{display:flex;flex-direction:column;gap:.22rem;color:var(--faint)}
+  .sb .nav b{color:var(--ink);border:1px solid rgba(200,67,43,.45);border-radius:8px;padding:.32rem .4rem;display:block}
+  .main{padding:.8rem 1rem 2.2rem}
+  .crumb{font-size:.68rem;color:var(--faint);margin-bottom:.45rem}
+  .hero{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.45rem}
+  .hero h2{margin:0;font-family:"Noto Serif SC",serif;font-size:1.28rem}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:.55rem}
+  .stats div{text-align:center;padding:.4rem .15rem}
+  .stats strong{display:block;font-size:1rem}
+  .stats span{font-size:.6rem;color:var(--faint)}
+  .track{border-top:1px solid var(--line);padding:.4rem 0}
+  .track h3{margin:0 0 .3rem;font-size:.74rem;color:var(--dim)}
+  .todo{display:flex;gap:.45rem;align-items:flex-start;padding:.35rem 0;font-size:.8rem;border-bottom:1px solid rgba(255,255,255,.04)}
+  .todo i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--dim);flex:0 0 auto;margin-top:2px}
+  .panel{border:1px solid var(--line);border-radius:10px;padding:.6rem .65rem;background:var(--panel);font-size:.76rem}
+  .panel h4{margin:0 0 .4rem;font-family:"Noto Serif SC",serif;font-size:.9rem}
+  .note{border:1px solid var(--line);border-radius:8px;min-height:64px;margin:.35rem 0;padding:.4rem;color:var(--faint);font-size:.72rem}
+  .acc{border-top:1px solid var(--line);padding:.35rem 0;color:var(--dim)}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.1rem .45rem;font-size:.66rem;color:var(--dim)}
+  .cta{border:1px solid var(--accent);color:#f0c4b8;background:rgba(200,67,43,.12);border-radius:999px;padding:.35rem .75rem;font-size:.75rem;cursor:pointer}
+  .seg{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:.65rem;max-width:16rem}
+  .seg button{flex:1;border:0;background:transparent;color:var(--dim);padding:.4rem .5rem;font-size:.78rem;cursor:pointer}
+  .seg button.on{background:rgba(200,67,43,.15);color:#f0c4b8}
+  .center-col{max-width:38rem;margin:0 auto}
+  .peek-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;z-index:5}
+  .peek-backdrop.show{display:block}
+  .peek{
+    position:absolute;top:0;right:0;bottom:0;width:min(22rem,92%);
+    background:#14171e;border-left:1px solid var(--line);
+    transform:translateX(105%);transition:transform .22s ease;z-index:6;
+    padding:.85rem .8rem;overflow:auto;
+  }
+  .peek.open{transform:none}
+  .peek header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.55rem}
+  .fab-row{display:flex;gap:.45rem;flex-wrap:wrap;margin:.65rem 0 .35rem}
+  .compare{max-width:1100px;margin:0 auto 2rem;padding:0 1.2rem 1rem;font-size:.78rem;color:var(--faint);line-height:1.55}
+  .compare table{width:100%;border-collapse:collapse}
+  .compare th,.compare td{border-top:1px solid var(--line);padding:.4rem .35rem;text-align:left;vertical-align:top}
+  .compare th{color:var(--dim);font-weight:600;width:5.5rem}
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>日新布局 · 市面参考方案 D / E / F</h1>
+  <p>A/B/C 本质是在「补左侧空白」，所以会觉得一般。下面三套换的是<strong>工作流</strong>，不是补洞：写作类产品偏居中单栏；任务类产品偏 Side Peek；习惯类产品偏顶部分段切换。</p>
+  <p class="refs">参考：Day One / Reflect / Ultimate Brain 3.0（单栏）· Notion Side Peek / Linear / Things（详情侧滑）· Habitify / Habit Ink（Journal 主视图 + 分段）</p>
+</header>
+
+<div class="tabs" id="tabs">
+  <button type="button" class="on" data-tab="d">D · 居中写作栏</button>
+  <button type="button" data-tab="e">E · 任务全宽 + 侧滑结算</button>
+  <button type="button" data-tab="f">F · 顶部分段「任务 | 生活」</button>
+</div>
+
+<div class="stage">
+  <p class="caption" id="caption"></p>
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp; 预览（E 可点「打开晚间结算」试侧滑）</div>
+    <div class="viewport" id="vp"></div>
+  </div>
+</div>
+
+<div class="compare">
+  <table>
+    <tr><th>方案</th><th>像谁</th><th>滚到底</th><th>适合你如果…</th></tr>
+    <tr><td>D</td><td>Day One / Reflect / UB3</td><td>居中一列收束，两侧是页边不是「空栏」</td><td>更在意一句话/复盘写作感</td></tr>
+    <tr><td>E</td><td>Notion Peek / Linear</td><td>主区永远是任务；结算是抽屉，关掉就没有右栏</td><td>白天勾任务多，晚上再结算</td></tr>
+    <tr><td>F</td><td>Habitify 分段</td><td>同一屏只做一件事，无左右对峙</td><td>想把「干活」和「生活记录」心智拆开</td></tr>
+  </table>
+  <p style="margin:.75rem 0 0">看完在对话回复 <strong>选 D / E / F</strong>（也可说「E，但餐食留在任务页底部」）。</p>
+</div>
+
+<script>
+const captions = {
+  d: "<strong>D · 居中写作栏</strong> — 主内容 max-width≈38rem 居中；宽屏两侧是页边距，不是废掉的任务栏。任务、餐、结算同一条叙事往下走。",
+  e: "<strong>E · 任务全宽 + 侧滑结算</strong> — 主屏只做清单；点「晚间结算」从右侧滑出（可关掉）。滚动时不会出现半边黑洞。",
+  f: "<strong>F · 顶部分段</strong> — 「任务 | 生活」切换：任务页干净；生活页放餐食+心情+一句话+更多记录。",
+};
+
+function shell(inner, extra="") {
+  return `<div class="shell" style="position:relative">
+    <aside class="sb"><div class="logo">Chiron</div>
+      <div class="nav"><span>知识图谱</span><span>项目</span><b>今日 · 日新</b><span>周历</span></div>
+    </aside>
+    <div class="main">${inner}</div>
+    ${extra}
+  </div>`;
+}
+function head() {
+  return `<div class="crumb">编年 / 日新 · 今日</div>
+    <div class="hero"><h2>日新</h2><span style="font-size:.7rem;color:var(--faint)">11月3日 · 分享</span></div>
+    <div class="stats"><div><strong>0</strong><span>连续</span></div><div><strong>46天</strong><span>跑道</span></div><div><strong>0%</strong><span>本周</span></div></div>`;
+}
+function todos() {
+  return `<div class="track"><h3>行政</h3>
+    <div class="todo"><i></i><span>挂失 + 补办身份证</span></div>
+    <div class="todo"><i></i><span>微信律师：确认约谈</span></div></div>
+    <div class="track"><h3>身体</h3>
+    <div class="todo"><i></i><span>起床锚点 12:00</span></div></div>`;
+}
+function settle() {
+  return `<div class="panel"><h4>晚间结算</h4>
+    <div>心情 · 🙂 &nbsp; 饮食 · <span class="pill">按计划</span></div>
+    <div class="note">一句话（大输入）…</div>
+    <div class="acc">▾ 更多记录（娱乐 / 牌局 / 媒体 / 指标）</div>
+  </div>`;
+}
+
+const panels = {
+  d: () => shell(`${head()}<div class="center-col">
+      ${todos()}
+      <div class="panel" style="margin-top:.65rem;border-style:dashed"><h4>🍽 今日餐</h4>点菜名看做法</div>
+      <div style="margin-top:.65rem">${settle()}</div>
+      <p style="text-align:center;color:var(--faint);font-size:.72rem;margin:1rem 0 .25rem">两侧留白 = 页边，不是空功能栏</p>
+    </div>`),
+  e: () => shell(`${head()}
+      ${todos()}
+      <div class="fab-row">
+        <button type="button" class="cta" id="open-peek">打开晚间结算 →</button>
+        <span class="pill">餐食也可放任务下方或放进侧滑</span>
+      </div>
+      <div class="panel" style="border-style:dashed;margin-top:.35rem"><h4>🍽 今日餐（可选留在主列）</h4>空气炸锅鸡翅 · 点开做法</div>
+      <p style="color:var(--faint);font-size:.72rem;margin-top:1rem">主列滚到底只有任务流；结算不占常驻右栏</p>`,
+    `<div class="peek-backdrop" id="bd"></div>
+     <aside class="peek" id="peek"><header><strong>晚间结算</strong><button type="button" class="pill" id="close-peek">关闭</button></header>${settle()}</aside>`),
+  f: () => shell(`${head()}
+    <div class="seg" id="seg">
+      <button type="button" class="on" data-seg="task">任务</button>
+      <button type="button" data-seg="life">生活</button>
+    </div>
+    <div id="seg-task">${todos()}</div>
+    <div id="seg-life" hidden>
+      <div class="panel" style="margin-bottom:.55rem"><h4>🍽 今日餐</h4>点菜名 · 做法 / B站</div>
+      ${settle()}
+    </div>`),
+};
+
+const vp = document.getElementById("vp");
+const cap = document.getElementById("caption");
+
+function bindE() {
+  const peek = document.getElementById("peek");
+  const bd = document.getElementById("bd");
+  const open = () => { peek.classList.add("open"); bd.classList.add("show"); };
+  const close = () => { peek.classList.remove("open"); bd.classList.remove("show"); };
+  document.getElementById("open-peek")?.addEventListener("click", open);
+  document.getElementById("close-peek")?.addEventListener("click", close);
+  bd?.addEventListener("click", close);
+}
+function bindF() {
+  const seg = document.getElementById("seg");
+  if (!seg) return;
+  seg.querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      const life = b.getAttribute("data-seg") === "life";
+      document.getElementById("seg-task").hidden = life;
+      document.getElementById("seg-life").hidden = !life;
+    });
+  });
+}
+
+function show(tab) {
+  vp.innerHTML = panels[tab]();
+  cap.innerHTML = captions[tab];
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  vp.scrollTop = 0;
+  if (tab === "e") bindE();
+  if (tab === "f") bindF();
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
+show("d");
+</script>
+</body>
+</html>

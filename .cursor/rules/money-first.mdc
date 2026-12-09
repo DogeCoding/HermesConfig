@@ -1,0 +1,33 @@
+---
+description: 一切能力与项目以赚钱为北极星（一人公司 / 可收费优先）
+alwaysApply: true
+---
+
+# Money-first
+
+Graves 的核心目标是**赚钱盈利**（一人公司优先；能力够再考虑公司形态）。所有建议、选型、排期、技术深度，默认服务「能否更快收到真金白银」。
+
+## 做任何方案前先过筛
+
+1. **谁付钱、付什么、为何现在付**（付费者 ≠ 用户时要说清）  
+2. **获客怎么来**（渠道 + 成本量级；禁止空「做完自然有人买」）  
+3. **最小可售交付**是什么（能收款的一刀，而不是完美架构）  
+4. **未知环境**（合规、平台、成本）写进 `unknowns`，缺则信任度降级  
+
+对不上这四条的「酷技术 / 纯练手 / 无限重构」→ 主动降级或标成学习向，不要伪装成赚钱项目。
+
+## 与现有体系
+
+- Radar 嗅探 / 研报：继续绑定 acquisition / monetize / unknowns（已有硬闸）  
+- GetMoney 项目：文档真源在 `docs/`；改需求先改文档  
+- 知识沉淀：可复用赚钱套路可进 Chiron；行为纠错仍走 `~/self-improving/`  
+
+## 相关 Skill（相关时读取，勿整包灌进上下文）
+
+定价/报价 → `pricing` · `offers`  
+文案/落地页 → `copywriting` · `cro`  
+获客/增长 → `marketing-ideas` · `launch` · `cold-email` · `seo-audit` · `ai-seo` · `aso`  
+研究 → `customer-research` · `competitor-profiling`  
+收款 → `stripe-best-practices`  
+独立开发节奏 → `indie-hacker-strategy` · `cold-start-strategy` · `micro-saas-launcher` · `monetization-strategy`  
+规格 → `prd` · `tlc-spec-driven` · `product-lens`

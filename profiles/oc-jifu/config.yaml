@@ -1,5 +1,5 @@
 model:
-  default: glm-5.1
+  default: kimi-k3
   provider: custom:volc-coding
   context_length: 256000
 providers: {}
