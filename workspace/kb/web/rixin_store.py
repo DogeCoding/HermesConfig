@@ -951,6 +951,22 @@ def _spent_by_envelope_range(chiron: Path, start: date, end: date) -> dict[str, 
     return spent
 
 
+def _income_in_range(chiron: Path, start: date, end: date) -> int:
+    """统计 [start, end] 闭区间内日志收入合计（已到手）。"""
+    total = 0
+    for n in range((end - start).days + 1):
+        ds = (start + timedelta(days=n)).isoformat()
+        p = log_path(chiron, ds)
+        if not p.is_file():
+            continue
+        try:
+            m = (json.loads(p.read_text(encoding="utf-8")).get("metrics") or {})
+        except json.JSONDecodeError:
+            continue
+        total += int(m.get("income") or 0)
+    return total
+
+
 def _normalize_week_allocated(raw: dict | None) -> dict[str, int]:
     """只保留现行信封；旧 rent/living 等键丢弃。"""
     src = raw if isinstance(raw, dict) else {}
@@ -1040,7 +1056,13 @@ def update_envelopes(
 
 
 def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
-    """本周能支配 + 信封剩余（支出按自然周统计）+ 本月 AI 已花。"""
+    """本周能支配 + 信封剩余（支出按自然周统计）+ 本月 AI 已花。
+
+    口径：
+    - 账面 cash_now = 基线 + 基线日起净流入（已含本周收入 − 支出）
+    - 设定限额 budget_base = 管理页写入的「本周能支配」
+    - 实际限额 budget = budget_base + 本周已记收入（进账抬高本周可花）
+    """
     ledger = load_ledger(chiron)
     now_cash, burn = cash_now(chiron)
     if isinstance(week_start, str) and week_start:
@@ -1051,7 +1073,10 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
         ws = week_monday_of()
     we = ws + timedelta(days=6)
     row = _week_envelope_row(ledger, ws)
-    budget = max(0, int(row.get("budget") or 0))
+    budget_base = max(0, int(row.get("budget") or 0))
+    week_income = _income_in_range(chiron, ws, we)
+    # 本周进账抬高实际限额；未设 base 时仅有收入也可花（进账当天就能用）
+    budget = budget_base + week_income
     allocated = row.get("allocated") or {}
     spent = _spent_by_envelope_range(chiron, ws, we)
     envelopes = []
@@ -1069,34 +1094,43 @@ def envelope_view(chiron: Path, week_start: date | str | None = None) -> dict:
             "spent": use,
             "remaining": alloc - use,
         })
-    week_left = budget - spent_sum if budget else None
+    week_left = budget - spent_sum if budget > 0 else None
     ai_m = ai_month_spent(chiron)
-    # 按「本周能支配」推算账面还能撑几整周（不含未到账收入）
+    # 跑道按「设定周限额」估，不被单周进账抬高显得虚胖
     runway_weeks = None
     runway_weeks_line = "先设本周能支配，才能估算还能撑几周"
     tone = "unset"  # unset | ok | warn | bad
-    if budget > 0:
-        runway_weeks = int(now_cash // budget) if budget else 0
-        runway_weeks = max(0, runway_weeks)
+    plan_burn = budget_base if budget_base > 0 else budget
+    if plan_burn > 0:
+        runway_weeks = max(0, int(now_cash // plan_burn))
         if runway_weeks <= 1:
             tone = "bad"
-            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周 — 很紧，先砍支出或推进账"
+            runway_weeks_line = f"按每周 {plan_burn}，账面约还能撑 {runway_weeks} 周 — 很紧，先砍支出或推进账"
         elif runway_weeks <= 4:
             tone = "warn"
-            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周 — 注意控花"
+            runway_weeks_line = f"按每周 {plan_burn}，账面约还能撑 {runway_weeks} 周 — 注意控花"
         else:
             tone = "ok"
-            runway_weeks_line = f"按每周 {budget}，账面约还能撑 {runway_weeks} 周"
+            runway_weeks_line = f"按每周 {plan_burn}，账面约还能撑 {runway_weeks} 周"
+        inc_bit = f" · 含本周收入 +{week_income}" if week_income else ""
         line = (
-            f"本周能支配 {budget} · 已花 {spent_sum} · 剩 {week_left} · "
-            f"还能撑 {runway_weeks} 周 · {ai_m['line']}"
+            f"本周限额 {budget}（设定 {budget_base}{inc_bit}） · 已花 {spent_sum} · 剩 {week_left} · "
+            f"还能撑 {runway_weeks} 周 · 账面 {now_cash} · {ai_m['line']}"
         )
     else:
         line = f"本周能支配未设 · 去管理页按周分配 · {ai_m['line']}"
+        if week_income:
+            line = (
+                f"本周限额 {budget}（仅本周收入 +{week_income}） · 已花 {spent_sum} · "
+                f"剩 {week_left} · 账面 {now_cash} · {ai_m['line']}"
+            )
+            tone = "ok" if (week_left or 0) >= 0 else "warn"
     return {
         "week_start": ws.isoformat(),
         "week_end": we.isoformat(),
         "cash_now": now_cash,
+        "week_income": week_income,
+        "budget_base": budget_base,
         "budget": budget,
         "spent_sum": spent_sum,
         "week_remaining": week_left,

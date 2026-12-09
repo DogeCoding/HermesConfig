@@ -422,18 +422,28 @@
         || {};
     }
 
-    /** 醒目用钱条：本周可用 + 按周限额还能撑几周 */
+    /** 醒目用钱条：本周可用 + 按周限额还能撑几周（限额含本周收入） */
     function moneyBannerHtml(place) {
       const env = moneyEnv();
       const budget = env.budget != null ? Number(env.budget) : 0;
+      const budgetBase = env.budget_base != null ? Number(env.budget_base) : budget;
+      const weekIncome = env.week_income != null ? Number(env.week_income) : 0;
       const spent = env.spent_sum != null ? Number(env.spent_sum) : 0;
       const left = env.week_remaining != null ? Number(env.week_remaining) : (budget ? budget - spent : null);
       const cash = env.cash_now != null ? Number(env.cash_now) : null;
       const weeks = env.runway_weeks;
       const tone = env.tone || (budget > 0 ? "ok" : "unset");
       const weeksLine = env.runway_weeks_line
-        || (budget > 0 ? `按每周 ${budget}，估算还能撑 ${weeks} 周` : "去管理页设置本周能支配");
+        || (budgetBase > 0 ? `按每周 ${budgetBase}，估算还能撑 ${weeks} 周` : "去管理页设置本周能支配");
       const leftLabel = left == null ? "未设" : String(left);
+      const limitHint = budget > 0
+        ? (weekIncome > 0
+          ? `限额 ${budget}（设定 ${budgetBase}+收入 ${weekIncome}）· 已花 ${spent}`
+          : `限额 ${budget} · 已花 ${spent}`)
+        : "限额未设";
+      const cashHint = cash == null
+        ? "账面 —"
+        : (weekIncome > 0 ? `账面 ${cash} · 本周收入 +${weekIncome}` : `账面 ${cash}`);
       const goManage = place === "week"
         ? `<button type="button" class="ghost" data-rx-open-manage>去管理设置</button>`
         : "";
@@ -442,12 +452,12 @@
           <div class="rx-money-banner-cell">
             <span class="rx-money-banner-k">本周可用</span>
             <strong>${esc(leftLabel)}</strong>
-            <span class="rx-hint">${budget > 0 ? `限额 ${budget} · 已花 ${spent}` : "限额未设"}</span>
+            <span class="rx-hint">${esc(limitHint)}</span>
           </div>
           <div class="rx-money-banner-cell">
             <span class="rx-money-banner-k">还能撑</span>
             <strong>${weeks == null ? "—" : `${weeks}<em>周</em>`}</strong>
-            <span class="rx-hint">账面 ${cash == null ? "—" : cash}</span>
+            <span class="rx-hint">${esc(cashHint)}</span>
           </div>
         </div>
         <p class="rx-money-banner-line">${esc(weeksLine)}</p>
@@ -1158,12 +1168,15 @@
             ${draftHtml}
           </div>`
         : draftHtml;
+      const weekIncome = money.week_income != null ? Number(money.week_income) : 0;
+      const budgetBase = money.budget_base != null ? Number(money.budget_base)
+        : (money.budget != null ? Math.max(0, Number(money.budget) - weekIncome) : 0);
       const moneySheet = moneyOpen
         ? `<div class="rx-money-sheet">
             <h4>设置本周用钱</h4>
-            <div class="rx-field"><label>账面（已到手）</label><input id="rx-money-cash" inputmode="numeric" value="${money.cash_now != null ? money.cash_now : 0}"/></div>
-            <div class="rx-field"><label>本周能支配（≤账面）</label><input id="rx-money-budget" inputmode="numeric" value="${money.budget != null ? money.budget : 0}"/></div>
-            <p class="rx-money-hint">信封合计 ≤ 能支配 ≤ 账面</p>
+            <div class="rx-field"><label>账面（已到手，含本周收入）</label><input id="rx-money-cash" inputmode="numeric" value="${money.cash_now != null ? money.cash_now : 0}"/></div>
+            <div class="rx-field"><label>本周设定限额（≤账面）</label><input id="rx-money-budget" inputmode="numeric" value="${budgetBase}"/></div>
+            <p class="rx-money-hint">实际限额 = 设定 + 本周收入${weekIncome ? `（现 +${weekIncome} → ${budgetBase + weekIncome}）` : ""} · 信封合计 ≤ 设定限额 ≤ 账面</p>
             <div class="rx-env-grid">
               ${(money.envelopes || [])
                 .map(
@@ -1199,8 +1212,8 @@
         </section>
         <section class="rx-mgmt-money">
           <div style="grid-column:1/-1">${moneyBannerHtml("manage")}</div>
-          <div class="rx-env-cell"><span class="rx-hint">账面</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
-          <div class="rx-env-cell"><span class="rx-hint">本周能支配</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
+          <div class="rx-env-cell"><span class="rx-hint">账面${weekIncome ? ` · 本周收入 +${weekIncome}` : ""}</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
+          <div class="rx-env-cell"><span class="rx-hint">本周限额${weekIncome ? `（设定 ${budgetBase}+收入）` : ""}</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
           ${envRows}
           <p class="rx-hint" style="grid-column:1/-1">${esc(money.line || "按周设置能支配，再拆进信封（含 AI订阅）")}</p>
           ${(money.ai_month && money.ai_month.line) ? `<p class="rx-hint" style="grid-column:1/-1">${esc(money.ai_month.line)}（今日记账选「AI订阅」）</p>` : ""}
@@ -1885,8 +1898,8 @@
             allocated[inp.getAttribute("data-rx-env")] = Number(inp.value || 0);
           });
           const sum = Object.values(allocated).reduce((a, b) => a + b, 0);
-          if (budget > onHand) return alert(`本周能支配 ${budget} 不能超过账面 ${onHand}`);
-          if (sum > budget) return alert(`信封合计 ${sum} 不能超过本周能支配 ${budget}`);
+          if (budget > onHand) return alert(`本周设定限额 ${budget} 不能超过账面 ${onHand}`);
+          if (sum > budget) return alert(`信封合计 ${sum} 不能超过本周设定限额 ${budget}`);
           const weekStart = (state.manage && state.manage.money && state.manage.money.week_start) || (state.manage && state.manage.week_start) || "";
           try {
             const res = await api(opts.base(), "/api/rixin/manage/money", {
