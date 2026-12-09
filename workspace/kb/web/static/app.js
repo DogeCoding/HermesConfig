@@ -1152,8 +1152,16 @@
     state.rixinMode = false;
 
     const prev = state.unitDetail;
+    const targetIsInterview = catalogIsInterview(id);
+    // 练习态点分册/知识卡：退出 practice-on，否则 softSwap 只换 #main，
+    // 侧栏仍是答题壳，且 practice-on #main overflow:hidden 易看起来「没反应」。
+    if (state.practiceMode && !targetIsInterview) {
+      state.practiceMode = false;
+    }
+    // softSwap 仅面试题 ↔ 面试题（切题不拆卡）；目标非面试一律走全量 render
     const softSwap =
       state.practiceMode &&
+      targetIsInterview &&
       prev &&
       !prev.error &&
       isInterviewUnit(prev) &&
@@ -1690,11 +1698,13 @@
     if (canonical && canonical.unit_id) openUnit(canonical.unit_id);
   }
 
-  function bindKnowledgeDetail() {
+  /** 知识卡 / 答题卡正文里的 unit: · graph: 链接（mdToHtml 已写成 data-unit / data-gnode） */
+  function bindInContentNavLinks() {
     document.querySelectorAll("#main [data-unit]").forEach((b) => {
       b.addEventListener("click", (e) => {
         e.preventDefault();
-        openUnit(b.getAttribute("data-unit"));
+        const id = b.getAttribute("data-unit");
+        if (id) openUnit(id);
       });
     });
     document.querySelectorAll("#main [data-gnode]").forEach((b) => {
@@ -1706,6 +1716,10 @@
     document.querySelectorAll("#main [data-interview]").forEach((b) => {
       b.addEventListener("click", () => openPracticeUnit(b.getAttribute("data-interview")));
     });
+  }
+
+  function bindKnowledgeDetail() {
+    bindInContentNavLinks();
   }
 
   function renderQuizDetail(d) {
@@ -1730,7 +1744,6 @@
           <span class="quiz-pos muted">${esc(pos)}</span>
         </div>
         <div class="quiz-nav">
-          ${backButtonHtml("quiz-back")}
           <button type="button" class="quiz-btn ghost" id="quiz-prev" ${nav.hasPrev ? "" : "disabled"}>上一题</button>
           <button type="button" class="quiz-btn ghost" id="quiz-next" ${nav.hasNext ? "" : "disabled"}>下一题</button>
           <button type="button" class="quiz-btn ghost" id="quiz-rand">随机</button>
@@ -1773,8 +1786,8 @@
   }
 
   function bindQuizDetail(d) {
-    const back = $("#quiz-back");
-    if (back) back.addEventListener("click", goBack);
+    // 顶栏 crumb 已有返回；正文 unit: 链接必须在此绑定（此前漏绑 → 点分册无反应）
+    bindInContentNavLinks();
     const reveal = $("#quiz-reveal");
     const hide = $("#quiz-hide");
     const ans = $("#quiz-answer");
@@ -2376,6 +2389,14 @@
       }
     });
     window.addEventListener("resize", () => applySidebarClass());
+    // 兜底：未 preventDefault 的 #u= 蓝链也能开卡（setHash 用 replaceState，不触发此事件）
+    window.addEventListener("hashchange", () => {
+      const raw = location.hash.replace(/^#/, "");
+      if (!raw) return;
+      const p = new URLSearchParams(raw);
+      const u = p.get("u");
+      if (u && u !== state.unitId) openUnit(u);
+    });
   }
 
   async function boot() {
