@@ -1211,11 +1211,12 @@
   border-radius: 0.4rem; padding: 0.2rem 0.5rem; font: inherit; font-size: 0.75rem; cursor: pointer;
 }
 .rx-mgmt-money {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem;
-  margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid var(--line);
-}
-@media (min-width: 800px) {
-  .rx-mgmt-money { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
 }
 .rx-env-cell { padding: 0.35rem 0.45rem; background: color-mix(in srgb, var(--panel, transparent) 80%, transparent); border-radius: 0.4rem; }
 .rx-env-cell b { display: block; font-variant-numeric: tabular-nums; }
@@ -1250,7 +1251,6 @@
 .rx-mgmt-wcell.is-full { opacity: 0.85; }
 @media (max-width: 700px) {
   .rx-mgmt-grid { grid-template-columns: 1fr; }
-  .rx-mgmt-money { grid-template-columns: 1fr 1fr; }
   .rx-manage-page { max-width: none; }
 }
 
@@ -1271,15 +1271,16 @@
 .rx-money-hint { font-size: 0.72rem; color: var(--ink-dim); margin: 0.25rem 0; }
 .rx-money-hint.is-bad { color: #c97a6a; }
 .rx-money-hint.is-ok { color: #7db87a; }
-/* 周历/管理：本周可用 + 还能撑几周 */
+/* 用钱横幅：账面主显 + 本周还能花/已花；手机单列、桌面宽屏并排 */
 .rx-money-banner {
-  margin: 0.65rem 0 0.75rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: 0.65rem;
+  margin: 0.35rem 0 0;
+  padding: 0.85rem 0.9rem;
+  border-radius: 0.7rem;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
-  display: grid;
-  gap: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 }
 .rx-money-banner.tone-ok {
   border-color: color-mix(in srgb, #7db87a 55%, var(--line));
@@ -1298,11 +1299,6 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
 }
-.rx-money-banner-main {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
-}
 .rx-money-banner-k {
   display: block;
   font-size: 0.68rem;
@@ -1311,27 +1307,108 @@
   color: var(--ink-faint);
   margin-bottom: 0.15rem;
 }
-.rx-money-banner-cell strong {
+.rx-money-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+}
+.rx-money-hero-main { min-width: 0; flex: 1 1 10rem; }
+.rx-money-cash {
   display: block;
-  font-size: 1.55rem;
+  font-size: clamp(1.75rem, 5vw, 2.15rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink);
+}
+.rx-money-hero-side {
+  flex: 0 1 auto;
+  max-width: 14rem;
+  text-align: right;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+.rx-money-weekbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.55rem 1rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  align-items: end;
+}
+.rx-money-weekbar-cell strong {
+  display: block;
+  font-size: clamp(1.2rem, 3.5vw, 1.4rem);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.rx-money-banner-cell strong em {
-  font-style: normal;
-  font-size: 0.85rem;
-  margin-left: 0.15rem;
+.rx-money-weekbar-spent { text-align: right; }
+.rx-money-banner .ghost { align-self: start; }
+.rx-money-cats-title {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.rx-money-cats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.4rem;
+}
+.rx-money-cats-empty { margin: 0; }
+.rx-money-cat {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--panel, transparent) 70%, transparent);
+}
+.rx-money-cat.is-over {
+  border-color: color-mix(in srgb, #c97a6a 55%, var(--line));
+}
+.rx-money-cat-name { font-size: 0.86rem; color: var(--ink); }
+.rx-money-cat-spent {
+  font-size: 1.08rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.rx-money-cat-sub {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
   color: var(--ink-dim);
 }
-.rx-money-banner-line {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.4;
+.rx-money-over { color: #c97a6a; font-weight: 600; }
+.rx-money-setup-btn { width: 100%; }
+@media (min-width: 720px) {
+  .rx-money-cats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rx-money-setup-btn { width: auto; align-self: start; }
+  .rx-money-hero-side { max-width: 18rem; }
 }
-.rx-money-banner .ghost { justify-self: start; }
+@media (max-width: 420px) {
+  .rx-money-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rx-money-hero-side {
+    text-align: left;
+    max-width: none;
+  }
+  .rx-money-weekbar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rx-money-weekbar-spent { text-align: left; }
+}
 .rx-series-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.55rem 0 0.35rem; }
 .rx-chip-btn {
   border: 1px solid var(--line); background: transparent; color: var(--ink);

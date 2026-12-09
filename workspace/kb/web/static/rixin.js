@@ -422,7 +422,7 @@
         || {};
     }
 
-    /** 醒目用钱条：本周可用 + 按周限额还能撑几周（限额含本周收入） */
+    /** 用钱横幅：账面（实际在手）为主；本周还能花 / 已花次之 */
     function moneyBannerHtml(place) {
       const env = moneyEnv();
       const budget = env.budget != null ? Number(env.budget) : 0;
@@ -433,36 +433,74 @@
       const cash = env.cash_now != null ? Number(env.cash_now) : null;
       const weeks = env.runway_weeks;
       const tone = env.tone || (budget > 0 ? "ok" : "unset");
-      const weeksLine = env.runway_weeks_line
-        || (budgetBase > 0 ? `按每周 ${budgetBase}，估算还能撑 ${weeks} 周` : "去管理页设置本周能支配");
       const leftLabel = left == null ? "未设" : String(left);
-      const limitHint = budget > 0
+      const cashLabel = cash == null ? "—" : String(cash);
+      const incomeBit = weekIncome > 0 ? `含本周收入 +${weekIncome}` : "本周暂无记入收入";
+      const runwayBit = weeks == null
+        ? "先设本周限额才估跑道"
+        : `按周设定 ${budgetBase || "—"}，约还能撑 ${weeks} 周`;
+      const limitBit = budget > 0
         ? (weekIncome > 0
-          ? `限额 ${budget}（设定 ${budgetBase}+收入 ${weekIncome}）· 已花 ${spent}`
-          : `限额 ${budget} · 已花 ${spent}`)
+          ? `限额 ${budget} = 设定 ${budgetBase} + 收入 ${weekIncome}`
+          : `限额 ${budget}`)
         : "限额未设";
-      const cashHint = cash == null
-        ? "账面 —"
-        : (weekIncome > 0 ? `账面 ${cash} · 本周收入 +${weekIncome}` : `账面 ${cash}`);
       const goManage = place === "week"
         ? `<button type="button" class="ghost" data-rx-open-manage>去管理设置</button>`
         : "";
       return `<aside class="rx-money-banner tone-${esc(tone)}" role="status">
-        <div class="rx-money-banner-main">
-          <div class="rx-money-banner-cell">
-            <span class="rx-money-banner-k">本周可用</span>
-            <strong>${esc(leftLabel)}</strong>
-            <span class="rx-hint">${esc(limitHint)}</span>
+        <div class="rx-money-hero">
+          <div class="rx-money-hero-main">
+            <span class="rx-money-banner-k">账面 · 实际在手</span>
+            <strong class="rx-money-cash">${esc(cashLabel)}</strong>
+            <span class="rx-hint">${esc(incomeBit)}</span>
           </div>
-          <div class="rx-money-banner-cell">
-            <span class="rx-money-banner-k">还能撑</span>
-            <strong>${weeks == null ? "—" : `${weeks}<em>周</em>`}</strong>
-            <span class="rx-hint">${esc(cashHint)}</span>
+          <div class="rx-money-hero-side">
+            <span class="rx-hint">${esc(runwayBit)}</span>
           </div>
         </div>
-        <p class="rx-money-banner-line">${esc(weeksLine)}</p>
+        <div class="rx-money-weekbar">
+          <div class="rx-money-weekbar-cell">
+            <span class="rx-money-banner-k">本周还能花</span>
+            <strong>${esc(leftLabel)}</strong>
+            <span class="rx-hint">${esc(limitBit)}</span>
+          </div>
+          <div class="rx-money-weekbar-cell rx-money-weekbar-spent">
+            <span class="rx-money-banner-k">本周已花</span>
+            <strong>${esc(String(spent))}</strong>
+          </div>
+        </div>
         ${goManage}
       </aside>`;
+    }
+
+    /** 分类已花列表：大数字=已花；配=0 且花=0 隐藏 */
+    function moneyCatsHtml(envelopes) {
+      const rows = (envelopes || []).filter((e) => {
+        const spent = Number(e.spent || 0);
+        const alloc = Number(e.allocated || 0);
+        return spent > 0 || alloc > 0;
+      });
+      if (!rows.length) {
+        return `<p class="rx-hint rx-money-cats-empty">本周分类还没记账；去今日页记一笔，或点下方设置配额。</p>`;
+      }
+      return `<div class="rx-money-cats" role="list">
+        ${rows
+          .map((e) => {
+            const spent = Number(e.spent || 0);
+            const alloc = Number(e.allocated || 0);
+            const rem = Number(e.remaining != null ? e.remaining : alloc - spent);
+            const over = rem < 0;
+            const subRight = over
+              ? `配额 ${alloc} · <span class="rx-money-over">超 ${Math.abs(rem)}</span>`
+              : `配额 ${alloc} · 剩 ${rem}`;
+            return `<div class="rx-money-cat${over ? " is-over" : ""}" role="listitem">
+              <span class="rx-money-cat-name">${esc(e.zh || e.id)}</span>
+              <span class="rx-money-cat-spent">${esc(String(spent))}</span>
+              <div class="rx-money-cat-sub"><span>已花</span><span>${subRight}</span></div>
+            </div>`;
+          })
+          .join("")}
+      </div>`;
     }
 
     function statsStripHtml() {
@@ -1191,9 +1229,6 @@
             </div>
           </div>`
         : "";
-      const envRows = (money.envelopes || [])
-        .map((e) => `<div class="rx-env-cell"><span class="rx-hint">${esc(e.zh)}</span><b>${e.remaining}</b><span class="rx-hint">配 ${e.allocated}</span></div>`)
-        .join("");
       return `<div class="rx-page rx-manage-page">
         <header class="rx-hero">
           <div class="rx-hero-top"><h2>管理</h2>
@@ -1211,14 +1246,12 @@
           </div>
         </section>
         <section class="rx-mgmt-money">
-          <div style="grid-column:1/-1">${moneyBannerHtml("manage")}</div>
-          <div class="rx-env-cell"><span class="rx-hint">账面${weekIncome ? ` · 本周收入 +${weekIncome}` : ""}</span><b>${money.cash_now != null ? money.cash_now : "—"}</b></div>
-          <div class="rx-env-cell"><span class="rx-hint">本周限额${weekIncome ? `（设定 ${budgetBase}+收入）` : ""}</span><b>${money.budget != null ? money.budget : "未设"}</b></div>
-          ${envRows}
-          <p class="rx-hint" style="grid-column:1/-1">${esc(money.line || "按周设置能支配，再拆进信封（含 AI订阅）")}</p>
-          ${(money.ai_month && money.ai_month.line) ? `<p class="rx-hint" style="grid-column:1/-1">${esc(money.ai_month.line)}（今日记账选「AI订阅」）</p>` : ""}
-          <button type="button" class="ghost" data-mgmt-money-open style="grid-column:1/-1">设置用钱</button>
-          <div style="grid-column:1/-1">${moneySheet}</div>
+          ${moneyBannerHtml("manage")}
+          <h3 class="rx-money-cats-title">本周分类已花</h3>
+          ${moneyCatsHtml(money.envelopes)}
+          ${(money.ai_month && money.ai_month.line) ? `<p class="rx-hint">${esc(money.ai_month.line)}（今日记账选「AI订阅」）</p>` : ""}
+          <button type="button" class="ghost rx-money-setup-btn" data-mgmt-money-open>设置用钱</button>
+          ${moneySheet}
         </section>
         <section>
           <h3 style="margin:0.85rem 0 0;font-size:0.95rem">系列工作台</h3>
